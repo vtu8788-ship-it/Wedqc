@@ -58,7 +58,7 @@ jobs:
           cat > build.gradle.kts << 'EOF'
           plugins {
               id("com.android.application") version "8.13.2" apply false
-              id("org.jetbrains.kotlin.android") version "2.2.21" apply false
+              id("org.jetbrains.kotlin.android") version "2.3.0" apply false
           }
           EOF
 
@@ -91,6 +91,12 @@ jobs:
               compileOptions {
                   sourceCompatibility = JavaVersion.VERSION_17
                   targetCompatibility = JavaVersion.VERSION_17
+              }
+          }
+
+          kotlin {
+              compilerOptions {
+                  freeCompilerArgs.add("-Xskip-metadata-version-check")
               }
           }
 
@@ -571,7 +577,7 @@ jobs:
             {
               echo "## Lỗi build"
               echo '```'
-              grep -E "^e: " build.log | head -20
+              grep -E "^e: " build.log | sed 's#file:///home/runner/work/[^/]*/[^/]*/##' | head -30 | fold -w 70
               sed -n '/What went wrong/,/\* Try:/p' build.log | head -120
               echo '```'
             } >> "$GITHUB_STEP_SUMMARY"
