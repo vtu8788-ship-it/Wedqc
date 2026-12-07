@@ -1,0 +1,585 @@
+name: Build APK
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+    inputs:
+      geckoview_version:
+        description: "Phiên bản GeckoView (để auto = lấy bản mới nhất)"
+        default: "auto"
+        required: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.13
+
+      - name: Cài Android SDK platform 37
+        run: |
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager "platforms;android-37" "build-tools;36.0.0" || sdkmanager "platforms;android-37" || true
+
+      - name: Tạo project
+        run: |
+          mkdir -p proj && cd proj
+          mkdir -p app/src/main/java/com/example/browser app/src/main/res/layout app/src/main/res/drawable app/src/main/res/values app/src/main/res/mipmap-anydpi-v26
+
+          cat > settings.gradle.kts << 'EOF'
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  mavenCentral()
+                  maven { url = uri("https://maven.mozilla.org/maven2/") }
+              }
+          }
+          rootProject.name = "MyBrowser"
+          include(":app")
+          EOF
+
+          cat > build.gradle.kts << 'EOF'
+          plugins {
+              id("com.android.application") version "8.13.0" apply false
+              id("org.jetbrains.kotlin.android") version "2.2.21" apply false
+          }
+          EOF
+
+          cat > gradle.properties << 'EOF'
+          org.gradle.jvmargs=-Xmx3g -Dfile.encoding=UTF-8
+          android.useAndroidX=true
+          kotlin.code.style=official
+          android.suppressUnsupportedCompileSdk=37
+          EOF
+
+          cat > app/build.gradle.kts << 'EOF'
+          plugins {
+              id("com.android.application")
+              id("org.jetbrains.kotlin.android")
+          }
+
+          android {
+              namespace = "com.example.browser"
+              compileSdk = 37
+
+              defaultConfig {
+                  applicationId = "com.example.browser"
+                  minSdk = 26
+                  targetSdk = 34
+                  versionCode = 1
+                  versionName = "1.0"
+                  ndk { abiFilters += listOf("arm64-v8a") }
+              }
+
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+          }
+
+          dependencies {
+              implementation("androidx.appcompat:appcompat:1.7.0")
+              implementation("org.mozilla.geckoview:${property("geckoViewArtifact")}:${property("geckoViewVersion")}")
+          }
+          EOF
+
+          cat > app/src/main/AndroidManifest.xml << 'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+              <uses-permission android:name="android.permission.INTERNET" />
+
+              <application
+                  android:allowBackup="true"
+                  android:icon="@mipmap/ic_launcher"
+                  android:roundIcon="@mipmap/ic_launcher_round"
+                  android:label="My Browser"
+                  android:theme="@style/Theme.AppCompat.Light.NoActionBar">
+
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true"
+                      android:configChanges="orientation|screenSize|keyboardHidden"
+                      android:windowSoftInputMode="adjustResize">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+              </application>
+          </manifest>
+          EOF
+
+          icon() {
+          cat > "app/src/main/res/drawable/$1.xml" << EOF
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="24dp"
+              android:height="24dp"
+              android:viewportWidth="24"
+              android:viewportHeight="24">
+              <path
+                  android:fillColor="$3"
+                  android:pathData="$2" />
+          </vector>
+          EOF
+          }
+          icon ic_back "M20,11H7.83l5.59,-5.59L12,4l-8,8 8,8 1.41,-1.41L7.83,13H20v-2z" "#3C4043"
+          icon ic_forward "M12,4l-1.41,1.41L16.17,11H4v2h12.17l-5.58,5.59L12,20l8,-8z" "#3C4043"
+          icon ic_home "M10,20v-6h4v6h5v-8h3L12,3 2,12h3v8z" "#3C4043"
+          icon ic_refresh "M17.65,6.35C16.2,4.9 14.21,4 12,4c-4.42,0 -7.99,3.58 -7.99,8s3.57,8 7.99,8c3.73,0 6.84,-2.55 7.73,-6h-2.08c-0.82,2.33 -3.04,4 -5.65,4 -3.31,0 -6,-2.69 -6,-6s2.69,-6 6,-6c1.66,0 3.14,0.69 4.22,1.78L13,11h7V4l-2.35,2.35z" "#3C4043"
+          icon ic_menu "M6,10c-1.1,0 -2,0.9 -2,2s0.9,2 2,2 2,-0.9 2,-2 -0.9,-2 -2,-2zM18,10c-1.1,0 -2,0.9 -2,2s0.9,2 2,2 2,-0.9 2,-2 -0.9,-2 -2,-2zM12,10c-1.1,0 -2,0.9 -2,2s0.9,2 2,2 2,-0.9 2,-2 -0.9,-2 -2,-2z" "#3C4043"
+          icon ic_lock "M18,8h-1V6c0,-2.76 -2.24,-5 -5,-5S7,3.24 7,6v2H6c-1.1,0 -2,0.9 -2,2v10c0,1.1 0.9,2 2,2h12c1.1,0 2,-0.9 2,-2V10c0,-1.1 -0.9,-2 -2,-2zM12,17c-1.1,0 -2,-0.9 -2,-2s0.9,-2 2,-2 2,0.9 2,2 -0.9,2 -2,2zM15.1,8H8.9V6c0,-1.71 1.39,-3.1 3.1,-3.1 1.71,0 3.1,1.39 3.1,3.1v2z" "#80868B"
+          icon ic_shield "M12,1L3,5v6c0,5.55 3.84,10.74 9,12 5.16,-1.26 9,-6.45 9,-12V5l-9,-4zM10,17l-4,-4 1.41,-1.41L10,14.17l6.59,-6.59L18,9l-8,8z" "#1E8E3E"
+
+          cat > app/src/main/res/drawable/bg_pill.xml << 'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <shape xmlns:android="http://schemas.android.com/apk/res/android"
+              android:shape="rectangle">
+              <solid android:color="#F1F3F4" />
+              <corners android:radius="22dp" />
+          </shape>
+          EOF
+
+          cat > app/src/main/res/layout/activity_main.xml << 'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+              android:layout_width="match_parent"
+              android:layout_height="match_parent"
+              android:background="#FFFFFF"
+              android:orientation="vertical">
+
+              <LinearLayout
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content"
+                  android:padding="10dp">
+
+                  <LinearLayout
+                      android:layout_width="match_parent"
+                      android:layout_height="44dp"
+                      android:background="@drawable/bg_pill"
+                      android:gravity="center_vertical"
+                      android:orientation="horizontal"
+                      android:paddingStart="14dp"
+                      android:paddingEnd="8dp">
+
+                      <ImageView
+                          android:layout_width="16dp"
+                          android:layout_height="16dp"
+                          android:importantForAccessibility="no"
+                          android:src="@drawable/ic_lock" />
+
+                      <EditText
+                          android:id="@+id/url_bar"
+                          android:layout_width="0dp"
+                          android:layout_height="match_parent"
+                          android:layout_weight="1"
+                          android:background="@null"
+                          android:hint="Tìm kiếm hoặc nhập địa chỉ"
+                          android:imeOptions="actionGo"
+                          android:inputType="textUri"
+                          android:maxLines="1"
+                          android:paddingStart="8dp"
+                          android:paddingEnd="8dp"
+                          android:selectAllOnFocus="true"
+                          android:textColor="#202124"
+                          android:textColorHint="#80868B"
+                          android:textSize="14sp" />
+
+                      <ImageView
+                          android:id="@+id/btn_shield"
+                          android:layout_width="40dp"
+                          android:layout_height="40dp"
+                          android:alpha="0.35"
+                          android:background="?attr/selectableItemBackgroundBorderless"
+                          android:contentDescription="Chặn quảng cáo"
+                          android:padding="9dp"
+                          android:src="@drawable/ic_shield" />
+                  </LinearLayout>
+              </LinearLayout>
+
+              <ProgressBar
+                  android:id="@+id/progress"
+                  style="?android:attr/progressBarStyleHorizontal"
+                  android:layout_width="match_parent"
+                  android:layout_height="2dp"
+                  android:max="100"
+                  android:progressTint="#1A73E8"
+                  android:visibility="invisible" />
+
+              <org.mozilla.geckoview.GeckoView
+                  android:id="@+id/geckoview"
+                  android:layout_width="match_parent"
+                  android:layout_height="0dp"
+                  android:layout_weight="1" />
+
+              <View
+                  android:layout_width="match_parent"
+                  android:layout_height="0.5dp"
+                  android:background="#DADCE0" />
+
+              <LinearLayout
+                  android:layout_width="match_parent"
+                  android:layout_height="56dp"
+                  android:orientation="horizontal">
+
+                  <ImageButton
+                      android:id="@+id/btn_back"
+                      android:layout_width="0dp"
+                      android:layout_height="match_parent"
+                      android:layout_weight="1"
+                      android:background="?attr/selectableItemBackgroundBorderless"
+                      android:contentDescription="Quay lại"
+                      android:src="@drawable/ic_back" />
+
+                  <ImageButton
+                      android:id="@+id/btn_forward"
+                      android:layout_width="0dp"
+                      android:layout_height="match_parent"
+                      android:layout_weight="1"
+                      android:background="?attr/selectableItemBackgroundBorderless"
+                      android:contentDescription="Tiến tới"
+                      android:src="@drawable/ic_forward" />
+
+                  <ImageButton
+                      android:id="@+id/btn_home"
+                      android:layout_width="0dp"
+                      android:layout_height="match_parent"
+                      android:layout_weight="1"
+                      android:background="?attr/selectableItemBackgroundBorderless"
+                      android:contentDescription="Trang chủ"
+                      android:src="@drawable/ic_home" />
+
+                  <ImageButton
+                      android:id="@+id/btn_reload"
+                      android:layout_width="0dp"
+                      android:layout_height="match_parent"
+                      android:layout_weight="1"
+                      android:background="?attr/selectableItemBackgroundBorderless"
+                      android:contentDescription="Tải lại"
+                      android:src="@drawable/ic_refresh" />
+
+                  <ImageButton
+                      android:id="@+id/btn_menu"
+                      android:layout_width="0dp"
+                      android:layout_height="match_parent"
+                      android:layout_weight="1"
+                      android:background="?attr/selectableItemBackgroundBorderless"
+                      android:contentDescription="Menu"
+                      android:src="@drawable/ic_menu" />
+              </LinearLayout>
+          </LinearLayout>
+          EOF
+
+          cat > app/src/main/java/com/example/browser/MainActivity.kt << 'EOF'
+          package com.example.browser
+
+          import android.content.Context
+          import android.content.Intent
+          import android.os.Bundle
+          import android.view.inputmethod.EditorInfo
+          import android.view.View
+          import android.widget.EditText
+          import android.widget.ImageButton
+          import android.widget.ImageView
+          import android.widget.PopupMenu
+          import android.widget.ProgressBar
+          import android.widget.Toast
+          import androidx.activity.OnBackPressedCallback
+          import androidx.appcompat.app.AppCompatActivity
+          import org.mozilla.geckoview.GeckoResult
+          import org.mozilla.geckoview.GeckoRuntime
+          import org.mozilla.geckoview.GeckoSession
+          import org.mozilla.geckoview.GeckoView
+          import org.mozilla.geckoview.WebExtension
+          import org.mozilla.geckoview.WebExtensionController
+
+          class MainActivity : AppCompatActivity() {
+
+              private lateinit var geckoView: GeckoView
+              private lateinit var urlBar: EditText
+              private lateinit var progress: ProgressBar
+              private lateinit var btnShield: ImageView
+              private lateinit var btnBack: ImageButton
+              private lateinit var btnForward: ImageButton
+
+              private val session = GeckoSession()
+              private var canGoBack = false
+              private var currentUrl = ""
+              private var adBlockReady = false
+
+              companion object {
+                  private var runtime: GeckoRuntime? = null
+
+                  fun getRuntime(context: Context): GeckoRuntime =
+                      runtime ?: GeckoRuntime.create(context.applicationContext).also { runtime = it }
+
+                  const val HOME_URL = "https://duckduckgo.com"
+                  const val SEARCH_URL = "https://duckduckgo.com/?q="
+                  const val UBLOCK_XPI =
+                      "https://addons.mozilla.org/firefox/downloads/latest/ublock-origin/latest.xpi"
+              }
+
+              override fun onCreate(savedInstanceState: Bundle?) {
+                  super.onCreate(savedInstanceState)
+                  setContentView(R.layout.activity_main)
+
+                  geckoView = findViewById(R.id.geckoview)
+                  urlBar = findViewById(R.id.url_bar)
+                  progress = findViewById(R.id.progress)
+                  btnShield = findViewById(R.id.btn_shield)
+                  btnBack = findViewById(R.id.btn_back)
+                  btnForward = findViewById(R.id.btn_forward)
+
+                  val rt = getRuntime(this)
+                  setupAdBlocker(rt)
+                  setupSession(rt)
+                  setupControls()
+
+                  onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+                      override fun handleOnBackPressed() {
+                          if (canGoBack) session.goBack() else finish()
+                      }
+                  })
+
+                  setNavEnabled(btnBack, false)
+                  setNavEnabled(btnForward, false)
+                  session.loadUri(HOME_URL)
+              }
+
+              private fun setNavEnabled(button: ImageButton, enabled: Boolean) {
+                  button.isEnabled = enabled
+                  button.alpha = if (enabled) 1f else 0.35f
+              }
+
+              private fun setupSession(rt: GeckoRuntime) {
+                  session.navigationDelegate = object : GeckoSession.NavigationDelegate {
+                      override fun onLocationChange(
+                          session: GeckoSession,
+                          url: String?,
+                          perms: MutableList<GeckoSession.PermissionDelegate.ContentPermission>,
+                          hasUserGesture: Boolean
+                      ) {
+                          currentUrl = url ?: ""
+                          if (currentUrl.isNotEmpty() && !urlBar.hasFocus()) urlBar.setText(currentUrl)
+                      }
+
+                      override fun onCanGoBack(session: GeckoSession, canGoBack: Boolean) {
+                          this@MainActivity.canGoBack = canGoBack
+                          setNavEnabled(btnBack, canGoBack)
+                      }
+
+                      override fun onCanGoForward(session: GeckoSession, canGoForward: Boolean) {
+                          setNavEnabled(btnForward, canGoForward)
+                      }
+                  }
+
+                  session.progressDelegate = object : GeckoSession.ProgressDelegate {
+                      override fun onProgressChange(session: GeckoSession, progressValue: Int) {
+                          progress.progress = progressValue
+                          progress.visibility = if (progressValue in 1..99) View.VISIBLE else View.INVISIBLE
+                      }
+                  }
+
+                  session.open(rt)
+                  geckoView.setSession(session)
+              }
+
+              private fun setupControls() {
+                  btnBack.setOnClickListener { session.goBack() }
+                  btnForward.setOnClickListener { session.goForward() }
+                  findViewById<ImageButton>(R.id.btn_home).setOnClickListener { session.loadUri(HOME_URL) }
+                  findViewById<ImageButton>(R.id.btn_reload).setOnClickListener { session.reload() }
+
+                  findViewById<ImageButton>(R.id.btn_menu).setOnClickListener { anchor ->
+                      PopupMenu(this, anchor).apply {
+                          menu.add(0, 1, 0, "Trang chủ")
+                          menu.add(0, 2, 1, "Chia sẻ liên kết")
+                          menu.add(0, 3, 2, "Thoát")
+                          setOnMenuItemClickListener { item ->
+                              when (item.itemId) {
+                                  1 -> session.loadUri(HOME_URL)
+                                  2 -> shareCurrentPage()
+                                  3 -> finish()
+                              }
+                              true
+                          }
+                          show()
+                      }
+                  }
+
+                  btnShield.setOnClickListener {
+                      val msg = if (adBlockReady) "Chặn quảng cáo đang bật (uBlock Origin)"
+                      else "Đang chuẩn bị chặn quảng cáo…"
+                      Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+                  }
+
+                  urlBar.setOnEditorActionListener { v, actionId, _ ->
+                      if (actionId == EditorInfo.IME_ACTION_GO) {
+                          session.loadUri(toUrl(v.text.toString()))
+                          v.clearFocus()
+                          true
+                      } else false
+                  }
+              }
+
+              private fun shareCurrentPage() {
+                  if (currentUrl.isEmpty()) return
+                  val intent = Intent(Intent.ACTION_SEND).apply {
+                      type = "text/plain"
+                      putExtra(Intent.EXTRA_TEXT, currentUrl)
+                  }
+                  startActivity(Intent.createChooser(intent, "Chia sẻ liên kết"))
+              }
+
+              private fun toUrl(input: String): String {
+                  val text = input.trim()
+                  return when {
+                      text.startsWith("http://") || text.startsWith("https://") -> text
+                      text.contains(" ") || !text.contains(".") ->
+                          SEARCH_URL + java.net.URLEncoder.encode(text, "UTF-8")
+                      else -> "https://$text"
+                  }
+              }
+
+              private fun markAdBlockReady() {
+                  adBlockReady = true
+                  btnShield.alpha = 1f
+              }
+
+              private fun setupAdBlocker(rt: GeckoRuntime) {
+                  val controller = rt.webExtensionController
+
+                  controller.promptDelegate = object : WebExtensionController.PromptDelegate {
+                      override fun onInstallPromptRequest(
+                          extension: WebExtension,
+                          permissions: Array<String>,
+                          origins: Array<String>,
+                          dataCollectionPermissions: Array<String>
+                      ): GeckoResult<WebExtension.PermissionPromptResponse>? =
+                          GeckoResult.fromValue(WebExtension.PermissionPromptResponse(true, false, false))
+                  }
+
+                  controller.list().accept { installed ->
+                      val has = installed?.any { it.metaData.name?.contains("uBlock", true) == true } == true
+                      if (has) {
+                          markAdBlockReady()
+                      } else {
+                          controller.install(UBLOCK_XPI).accept(
+                              {
+                                  markAdBlockReady()
+                                  Toast.makeText(this, "Đã bật chặn quảng cáo", Toast.LENGTH_SHORT).show()
+                              },
+                              { Toast.makeText(this, "Không cài được uBlock Origin", Toast.LENGTH_LONG).show() }
+                          )
+                      }
+                  }
+              }
+
+              override fun onDestroy() {
+                  session.close()
+                  super.onDestroy()
+              }
+          }
+          EOF
+
+          cat > app/src/main/res/values/ic_launcher_background.xml << 'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <color name="ic_launcher_background">#FFFFFF</color>
+          </resources>
+          EOF
+
+          for N in ic_launcher ic_launcher_round; do
+          cat > "app/src/main/res/mipmap-anydpi-v26/$N.xml" << 'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+              <background android:drawable="@color/ic_launcher_background" />
+              <foreground android:drawable="@mipmap/ic_launcher_foreground" />
+          </adaptive-icon>
+          EOF
+          done
+
+          if ! command -v convert > /dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq imagemagick
+          fi
+          if [ -f "../icon.png" ]; then
+            convert "../icon.png" -trim +repage /tmp/icon_trim.png
+          else
+            convert -size 512x512 xc:'#1A73E8' /tmp/icon_trim.png
+          fi
+          for PAIR in mdpi:108 hdpi:162 xhdpi:216 xxhdpi:324 xxxhdpi:432; do
+            D="${PAIR%%:*}"
+            S="${PAIR##*:}"
+            INNER=$(( S * 60 / 100 ))
+            mkdir -p "app/src/main/res/mipmap-$D"
+            convert /tmp/icon_trim.png -resize "${INNER}x${INNER}" -background none -gravity center -extent "${S}x${S}" "app/src/main/res/mipmap-$D/ic_launcher_foreground.png"
+          done
+
+      - name: Chọn phiên bản GeckoView
+        working-directory: proj
+        env:
+          GV_INPUT: ${{ github.event.inputs.geckoview_version }}
+        run: |
+          ART=""
+          VER=""
+          for A in geckoview-omni geckoview; do
+            META=$(curl -fsSL "https://maven.mozilla.org/maven2/org/mozilla/geckoview/$A/maven-metadata.xml" || true)
+            if [ -n "$META" ]; then
+              V=$(echo "$META" | grep -oP '(?<=<release>)[^<]+' | head -1 || true)
+              if [ -z "$V" ]; then V=$(echo "$META" | grep -oP '(?<=<latest>)[^<]+' | head -1 || true); fi
+              if [ -z "$V" ]; then V=$(echo "$META" | grep -oP '(?<=<version>)[^<]+' | tail -1 || true); fi
+              if [ -n "$V" ]; then ART="$A"; VER="$V"; break; fi
+            fi
+          done
+          if [ -n "$GV_INPUT" ] && [ "$GV_INPUT" != "auto" ]; then VER="$GV_INPUT"; fi
+          if [ -z "$ART" ] || [ -z "$VER" ]; then echo "Không tìm được GeckoView"; exit 1; fi
+          echo "Dùng $ART:$VER"
+          echo "GV_ART=$ART" >> "$GITHUB_ENV"
+          echo "GV_VER=$VER" >> "$GITHUB_ENV"
+
+      - name: Build APK
+        working-directory: proj
+        run: |
+          set +e
+          gradle assembleDebug -PgeckoViewArtifact="$GV_ART" -PgeckoViewVersion="$GV_VER" 2>&1 | tee build.log
+          CODE=${PIPESTATUS[0]}
+          if [ "$CODE" -ne 0 ]; then
+            {
+              echo "## Lỗi build"
+              echo '```'
+              grep -E "^e: " build.log | head -20
+              sed -n '/What went wrong/,/\* Try:/p' build.log | head -120
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit $CODE
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MyBrowser-debug-apk
+          path: proj/app/build/outputs/apk/debug/*.apk
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: build-log
+          path: proj/build.log
+          if-no-files-found: ignore
