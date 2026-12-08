@@ -91,6 +91,13 @@ jobs:
                   ndk { abiFilters += listOf("arm64-v8a") }
               }
 
+              signingConfigs {
+                  getByName("debug") {
+                      enableV1Signing = true
+                      enableV2Signing = true
+                  }
+              }
+
               compileOptions {
                   sourceCompatibility = JavaVersion.VERSION_17
                   targetCompatibility = JavaVersion.VERSION_17
@@ -136,7 +143,7 @@ jobs:
                       android:name=".MainActivity"
                       android:exported="true"
                       android:launchMode="singleTask"
-                      android:configChanges="orientation|screenSize|keyboardHidden"
+                      android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout"
                       android:windowSoftInputMode="adjustResize">
                       <intent-filter>
                           <action android:name="android.intent.action.MAIN" />
@@ -178,6 +185,11 @@ jobs:
               <color name="glass_stroke">#E6FFFFFF</color>
               <color name="dlg_top">#F2FFFFFF</color>
               <color name="dlg_bottom">#E6EEF3FF</color>
+              <color name="switcher_bg">#ECEEF3</color>
+              <color name="tab_card">#D5D8DF</color>
+              <color name="tab_thumb">#F1F2F5</color>
+              <color name="search_bg">#DDE0E7</color>
+              <color name="seg_selected">#FFFFFF</color>
           </resources>
           EOF
 
@@ -196,6 +208,11 @@ jobs:
               <color name="glass_stroke">#66FFFFFF</color>
               <color name="dlg_top">#F2263050</color>
               <color name="dlg_bottom">#E6171E38</color>
+              <color name="switcher_bg">#17181C</color>
+              <color name="tab_card">#2C2E35</color>
+              <color name="tab_thumb">#3A3C44</color>
+              <color name="search_bg">#2C2E35</color>
+              <color name="seg_selected">#46484F</color>
           </resources>
           EOF
 
@@ -221,6 +238,9 @@ jobs:
           icon ic_shield "M12,1L3,5v6c0,5.55 3.84,10.74 9,12 5.16,-1.26 9,-6.45 9,-12V5l-9,-4zM10,17l-4,-4 1.41,-1.41L10,14.17l6.59,-6.59L18,9l-8,8z" "#1E8E3E"
           icon ic_star "M12,17.27L18.18,21l-1.64,-7.03L22,9.24l-7.19,-0.61L12,2 9.19,8.63 2,9.24l5.46,4.73L5.82,21z" "#FFFFFF"
           icon ic_tabs "M18,4H6C4.9,4 4,4.9 4,6v12c0,1.1 0.9,2 2,2h12c1.1,0 2,-0.9 2,-2V6C20,4.9 19.1,4 18,4zM18,18H6V6h12V18z" "#FFFFFF"
+          icon ic_search "M15.5,14h-0.79l-0.28,-0.27C15.41,12.59 16,11.11 16,9.5 16,5.91 13.09,3 9.5,3S3,5.91 3,9.5 5.91,16 9.5,16c1.61,0 3.09,-0.59 4.23,-1.57l0.27,0.28v0.79l5,4.99L20.49,19l-4.99,-5zM9.5,14C7.01,14 5,11.99 5,9.5S7.01,5 9.5,5 14,7.01 14,9.5 11.99,14 9.5,14z" "#FFFFFF"
+          icon ic_add "M19,13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z" "#FFFFFF"
+          icon ic_incognito "M17.06,13C15.2,13 13.64,14.33 13.24,16.1C12.29,15.69 11.42,15.8 10.76,16.09C10.35,14.31 8.79,13 6.94,13C4.77,13 3,14.79 3,17C3,19.21 4.77,21 6.94,21C9,21 10.68,19.38 10.84,17.32C11.18,17.08 12.07,16.63 13.16,17.34C13.33,19.39 15,21 17.06,21C19.23,21 21,19.21 21,17C21,14.79 19.23,13 17.06,13M6.94,19.86C5.38,19.86 4.13,18.58 4.13,17C4.13,15.42 5.39,14.14 6.94,14.14C8.5,14.14 9.75,15.42 9.75,17C9.75,18.58 8.5,19.86 6.94,19.86M17.06,19.86C15.5,19.86 14.25,18.58 14.25,17C14.25,15.42 15.5,14.14 17.06,14.14C18.62,14.14 19.88,15.42 19.88,17C19.88,18.58 18.62,19.86 17.06,19.86M22,10.5H2V12H22V10.5M15.5,3L12,4 8.5,3 7,9.5H17L15.5,3Z" "#FFFFFF"
 
           cat > app/src/main/res/drawable/bg_glass.xml << 'EOF'
           <?xml version="1.0" encoding="utf-8"?>
@@ -317,13 +337,19 @@ jobs:
 
           cat > app/src/main/res/layout/activity_main.xml << 'EOF'
           <?xml version="1.0" encoding="utf-8"?>
-          <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+          <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
               android:layout_width="match_parent"
               android:layout_height="match_parent"
-              android:background="@drawable/bg_app"
+              android:background="@drawable/bg_app">
+
+          <LinearLayout
+              android:id="@+id/main_content"
+              android:layout_width="match_parent"
+              android:layout_height="match_parent"
               android:orientation="vertical">
 
               <LinearLayout
+                  android:id="@+id/top_bar"
                   android:layout_width="match_parent"
                   android:layout_height="52dp"
                   android:layout_marginStart="14dp"
@@ -396,6 +422,7 @@ jobs:
                   android:layout_weight="1" />
 
               <LinearLayout
+                  android:id="@+id/bottom_bar"
                   android:layout_width="match_parent"
                   android:layout_height="60dp"
                   android:layout_marginStart="14dp"
@@ -485,6 +512,134 @@ jobs:
                       android:tint="@color/icon" />
               </LinearLayout>
           </LinearLayout>
+
+          <LinearLayout
+              android:id="@+id/tab_switcher"
+              android:layout_width="match_parent"
+              android:layout_height="match_parent"
+              android:background="@color/switcher_bg"
+              android:clickable="true"
+              android:focusable="true"
+              android:orientation="vertical"
+              android:visibility="gone">
+
+              <LinearLayout
+                  android:id="@+id/search_box"
+                  android:layout_width="match_parent"
+                  android:layout_height="52dp"
+                  android:layout_marginStart="14dp"
+                  android:layout_marginTop="14dp"
+                  android:layout_marginEnd="14dp"
+                  android:gravity="center_vertical"
+                  android:orientation="horizontal"
+                  android:paddingStart="20dp"
+                  android:paddingEnd="16dp">
+
+                  <EditText
+                      android:id="@+id/tab_search"
+                      android:layout_width="0dp"
+                      android:layout_height="match_parent"
+                      android:layout_weight="1"
+                      android:background="@null"
+                      android:hint="Tìm thẻ của bạn"
+                      android:imeOptions="actionSearch"
+                      android:inputType="text"
+                      android:maxLines="1"
+                      android:textColor="@color/text_primary"
+                      android:textColorHint="@color/text_hint"
+                      android:textSize="16sp" />
+
+                  <ImageView
+                      android:id="@+id/search_icon"
+                      android:layout_width="24dp"
+                      android:layout_height="24dp"
+                      android:importantForAccessibility="no"
+                      android:src="@drawable/ic_search" />
+              </LinearLayout>
+
+              <GridView
+                  android:id="@+id/tab_grid"
+                  android:layout_width="match_parent"
+                  android:layout_height="0dp"
+                  android:layout_weight="1"
+                  android:clipToPadding="false"
+                  android:horizontalSpacing="12dp"
+                  android:listSelector="@android:color/transparent"
+                  android:numColumns="2"
+                  android:padding="14dp"
+                  android:scrollbars="none"
+                  android:stretchMode="columnWidth"
+                  android:verticalSpacing="12dp" />
+
+              <FrameLayout
+                  android:layout_width="match_parent"
+                  android:layout_height="84dp">
+
+                  <ImageView
+                      android:id="@+id/btn_new_tab"
+                      android:layout_width="56dp"
+                      android:layout_height="56dp"
+                      android:layout_gravity="start|center_vertical"
+                      android:layout_marginStart="14dp"
+                      android:contentDescription="Thẻ mới"
+                      android:padding="16dp"
+                      android:src="@drawable/ic_add" />
+
+                  <LinearLayout
+                      android:id="@+id/segment"
+                      android:layout_width="wrap_content"
+                      android:layout_height="wrap_content"
+                      android:layout_gravity="center"
+                      android:gravity="center"
+                      android:orientation="horizontal"
+                      android:padding="6dp">
+
+                      <FrameLayout
+                          android:id="@+id/mode_normal"
+                          android:layout_width="64dp"
+                          android:layout_height="44dp"
+                          android:contentDescription="Thẻ thường">
+
+                          <TextView
+                              android:id="@+id/mode_normal_count"
+                              android:layout_width="26dp"
+                              android:layout_height="26dp"
+                              android:layout_gravity="center"
+                              android:gravity="center"
+                              android:text="1"
+                              android:textSize="13sp"
+                              android:textStyle="bold" />
+                      </FrameLayout>
+
+                      <FrameLayout
+                          android:id="@+id/mode_incognito"
+                          android:layout_width="64dp"
+                          android:layout_height="44dp"
+                          android:contentDescription="Thẻ ẩn danh">
+
+                          <ImageView
+                              android:id="@+id/mode_incognito_icon"
+                              android:layout_width="26dp"
+                              android:layout_height="26dp"
+                              android:layout_gravity="center"
+                              android:importantForAccessibility="no"
+                              android:src="@drawable/ic_incognito" />
+                      </FrameLayout>
+                  </LinearLayout>
+
+                  <ImageView
+                      android:id="@+id/btn_switcher_menu"
+                      android:layout_width="48dp"
+                      android:layout_height="48dp"
+                      android:layout_gravity="end|center_vertical"
+                      android:layout_marginEnd="10dp"
+                      android:contentDescription="Menu"
+                      android:padding="10dp"
+                      android:rotation="90"
+                      android:src="@drawable/ic_menu" />
+              </FrameLayout>
+          </LinearLayout>
+          </FrameLayout>
           EOF
 
           cat > app/src/main/java/com/example/browser/MainActivity.kt << 'EOF'
@@ -494,6 +649,17 @@ jobs:
           import android.content.Context
           import android.content.Intent
           import android.content.SharedPreferences
+          import android.content.pm.ActivityInfo
+          import android.graphics.Bitmap
+          import android.graphics.Outline
+          import android.graphics.drawable.GradientDrawable
+          import android.net.Uri
+          import android.text.Editable
+          import android.text.TextWatcher
+          import android.view.ViewOutlineProvider
+          import android.view.inputmethod.InputMethodManager
+          import android.widget.GridView
+          import org.mozilla.geckoview.GeckoSessionSettings
           import android.graphics.Color
           import android.graphics.drawable.ColorDrawable
           import android.os.Build
@@ -503,6 +669,7 @@ jobs:
           import android.view.Gravity
           import android.view.View
           import android.view.ViewGroup
+          import android.view.WindowManager
           import android.view.inputmethod.EditorInfo
           import android.widget.BaseAdapter
           import android.widget.EditText
@@ -518,6 +685,8 @@ jobs:
           import androidx.appcompat.app.AppCompatActivity
           import androidx.appcompat.app.AppCompatDelegate
           import androidx.core.content.ContextCompat
+          import androidx.core.view.WindowInsetsCompat
+          import androidx.core.view.WindowInsetsControllerCompat
           import org.json.JSONArray
           import org.json.JSONObject
           import org.mozilla.geckoview.GeckoResult
@@ -529,7 +698,8 @@ jobs:
           import org.mozilla.geckoview.WebExtension
           import org.mozilla.geckoview.WebExtensionController
 
-          class Tab(val session: GeckoSession) {
+          class Tab(val session: GeckoSession, val incognito: Boolean = false) {
+              var thumb: Bitmap? = null
               var url: String = ""
               var title: String = ""
               var canGoBack = false
@@ -552,6 +722,7 @@ jobs:
               private lateinit var tabCount: TextView
 
               private var adBlockReady = false
+              private var inFullScreen = false
 
               companion object {
                   private var runtime: GeckoRuntime? = null
@@ -579,6 +750,7 @@ jobs:
                   btnBack = findViewById(R.id.btn_back)
                   btnForward = findViewById(R.id.btn_forward)
                   tabCount = findViewById(R.id.tab_count)
+                  setupSwitcher()
 
                   val rt = getRuntime(this)
                   applyGeckoScheme(rt)
@@ -588,6 +760,14 @@ jobs:
 
                   onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
                       override fun handleOnBackPressed() {
+                          if (switcher.visibility == View.VISIBLE) {
+                              hideSwitcher()
+                              return
+                          }
+                          if (inFullScreen) {
+                              current()?.session?.exitFullScreen()
+                              return
+                          }
                           val t = current()
                           if (t != null && t.canGoBack) {
                               t.session.goBack()
@@ -616,6 +796,36 @@ jobs:
                   super.onNewIntent(intent)
                   val data = intent.dataString
                   if (data != null && data.startsWith("http")) createTab(data)
+              }
+
+              // ---------- Full màn hình video ----------
+
+              private fun setFullScreen(on: Boolean) {
+                  inFullScreen = on
+                  val vis = if (on) View.GONE else View.VISIBLE
+                  findViewById<View>(R.id.top_bar).visibility = vis
+                  findViewById<View>(R.id.bottom_bar).visibility = vis
+                  if (on) progress.visibility = View.GONE
+
+                  // Cho phép xoay theo cảm biến khi xem full màn (kể cả khi đã khóa xoay)
+                  requestedOrientation = if (on) ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR
+                  else ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+
+                  if (Build.VERSION.SDK_INT >= 28) {
+                      val lp = window.attributes
+                      lp.layoutInDisplayCutoutMode =
+                          if (on) WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                          else WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT
+                      window.attributes = lp
+                  }
+
+                  val c = WindowInsetsControllerCompat(window, window.decorView)
+                  if (on) {
+                      c.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                      c.hide(WindowInsetsCompat.Type.systemBars())
+                  } else {
+                      c.show(WindowInsetsCompat.Type.systemBars())
+                  }
               }
 
               // ---------- Cài đặt ----------
@@ -734,9 +944,9 @@ jobs:
 
               private fun isCurrent(tab: Tab): Boolean = current() === tab
 
-              private fun createTab(url: String?, select: Boolean = true, lazy: Boolean = false): Tab {
-                  val s = GeckoSession()
-                  val tab = Tab(s)
+              private fun createTab(url: String?, select: Boolean = true, lazy: Boolean = false, incognito: Boolean = false): Tab {
+                  val s = GeckoSession(GeckoSessionSettings.Builder().usePrivateMode(incognito).build())
+                  val tab = Tab(s, incognito)
                   attachDelegates(tab)
                   tabs.add(tab)
                   if (url != null) tab.url = url
@@ -794,7 +1004,7 @@ jobs:
                           hasUserGesture: Boolean
                       ) {
                           tab.url = url ?: ""
-                          addHistory(tab.url, tab.title)
+                          if (!tab.incognito) addHistory(tab.url, tab.title)
                           if (isCurrent(tab)) refreshUi()
                       }
 
@@ -809,7 +1019,7 @@ jobs:
                       }
 
                       override fun onNewSession(session: GeckoSession, uri: String): GeckoResult<GeckoSession>? {
-                          createTab(uri)
+                          createTab(uri, incognito = tab.incognito)
                           return null
                       }
                   }
@@ -818,7 +1028,7 @@ jobs:
                       override fun onProgressChange(session: GeckoSession, progressValue: Int) {
                           if (!isCurrent(tab)) return
                           progress.progress = progressValue
-                          progress.visibility = if (progressValue in 1..99) View.VISIBLE else View.INVISIBLE
+                          progress.visibility = if (progressValue in 1..99 && !inFullScreen) View.VISIBLE else View.INVISIBLE
                       }
                   }
 
@@ -881,7 +1091,11 @@ jobs:
                   tab.session.contentDelegate = object : GeckoSession.ContentDelegate {
                       override fun onTitleChange(session: GeckoSession, title: String?) {
                           tab.title = title ?: ""
-                          setHistoryTitle(tab.url, tab.title)
+                          if (!tab.incognito) setHistoryTitle(tab.url, tab.title)
+                      }
+
+                      override fun onFullScreen(session: GeckoSession, fullScreen: Boolean) {
+                          if (isCurrent(tab) || !fullScreen) setFullScreen(fullScreen)
                       }
                   }
               }
@@ -896,8 +1110,11 @@ jobs:
 
               private fun saveTabs() {
                   val arr = JSONArray()
-                  for (t in tabs) arr.put(t.pendingUrl ?: t.url)
-                  prefs.edit().putString("tabs", arr.toString()).putInt("tabIndex", currentIndex).apply()
+                  val normal = tabs.filter { !it.incognito }
+                  for (t in normal) arr.put(t.pendingUrl ?: t.url)
+                  val cur = current()
+                  val idx = if (cur != null) normal.indexOf(cur).coerceAtLeast(0) else 0
+                  prefs.edit().putString("tabs", arr.toString()).putInt("tabIndex", idx).apply()
               }
 
               private fun restoreTabs() {
@@ -945,7 +1162,8 @@ jobs:
                   if (!urlBar.hasFocus()) urlBar.setText(t.url)
                   setNavEnabled(btnBack, t.canGoBack)
                   setNavEnabled(btnForward, t.canGoForward)
-                  tabCount.text = tabs.size.toString()
+                  tabCount.text = tabs.count { !it.incognito }.toString()
+                  urlBar.hint = if (t.incognito) "Ẩn danh – tìm kiếm hoặc nhập địa chỉ" else "Tìm kiếm hoặc nhập địa chỉ"
                   updateStar()
               }
 
@@ -960,7 +1178,7 @@ jobs:
                   btnForward.setOnClickListener { current()?.session?.goForward() }
                   findViewById<ImageButton>(R.id.btn_home).setOnClickListener { current()?.session?.loadUri(homeUrl()) }
                   findViewById<ImageButton>(R.id.btn_reload).setOnClickListener { current()?.session?.reload() }
-                  findViewById<View>(R.id.btn_tabs).setOnClickListener { showTabs() }
+                  findViewById<View>(R.id.btn_tabs).setOnClickListener { openSwitcher() }
                   btnStar.setOnClickListener { toggleBookmark() }
 
                   findViewById<ImageButton>(R.id.btn_menu).setOnClickListener { anchor -> showMenu(anchor) }
@@ -984,6 +1202,7 @@ jobs:
               private fun showMenu(anchor: View) {
                   val items = listOf<Pair<String, () -> Unit>>(
                       "Thẻ mới" to { createTab(homeUrl()) },
+                      "Thẻ ẩn danh mới" to { createTab(homeUrl(), incognito = true) },
                       "Thêm / bỏ dấu trang" to { toggleBookmark() },
                       "Dấu trang" to { showBookmarks() },
                       "Lịch sử" to { showHistory() },
@@ -1040,6 +1259,232 @@ jobs:
                           searchTemplate() + java.net.URLEncoder.encode(text, "UTF-8")
                       else -> "https://$text"
                   }
+              }
+
+              // ---------- Màn hình thẻ (tab switcher) ----------
+
+              private var switcherIncognito = false
+              private var switcherFilter = ""
+              private var shown: List<Int> = emptyList()
+              private lateinit var switcher: View
+              private lateinit var tabGrid: GridView
+              private lateinit var tabSearch: EditText
+              private var gridAdapter: BaseAdapter? = null
+
+              private fun rounded(color: Int, radius: Int): GradientDrawable {
+                  val d = GradientDrawable()
+                  d.setColor(color)
+                  d.cornerRadius = radius.toFloat()
+                  return d
+              }
+
+              private fun makeThumb(src: Bitmap): Bitmap {
+                  return try {
+                      val h = minOf(src.height, (src.width * 1.06f).toInt())
+                      val cropped = Bitmap.createBitmap(src, 0, 0, src.width, h)
+                      val w = 420
+                      val nh = (h * w / src.width.toFloat()).toInt().coerceAtLeast(1)
+                      Bitmap.createScaledBitmap(cropped, w, nh, true)
+                  } catch (e: Exception) {
+                      src
+                  }
+              }
+
+              private fun setupSwitcher() {
+                  switcher = findViewById(R.id.tab_switcher)
+                  tabGrid = findViewById(R.id.tab_grid)
+                  tabSearch = findViewById(R.id.tab_search)
+                  val ctx = this
+                  val palette = intArrayOf(
+                      0xFF4285F4.toInt(), 0xFFEA4335.toInt(), 0xFF34A853.toInt(),
+                      0xFFF9AB00.toInt(), 0xFF8E24AA.toInt(), 0xFF00897B.toInt()
+                  )
+
+                  tabSearch.addTextChangedListener(object : TextWatcher {
+                      override fun beforeTextChanged(s: CharSequence?, st: Int, c: Int, a: Int) {}
+                      override fun onTextChanged(s: CharSequence?, st: Int, b: Int, c: Int) {}
+                      override fun afterTextChanged(s: Editable?) {
+                          switcherFilter = s?.toString()?.trim() ?: ""
+                          refreshSwitcher()
+                      }
+                  })
+
+                  gridAdapter = object : BaseAdapter() {
+                      override fun getCount(): Int = shown.size
+                      override fun getItem(position: Int): Any = shown[position]
+                      override fun getItemId(position: Int): Long = position.toLong()
+                      override fun getView(position: Int, convertView: View?, parent: ViewGroup?): View {
+                          val idx = shown[position]
+                          val t = tabs.getOrNull(idx) ?: return View(ctx)
+                          val inc = switcherIncognito
+                          val textC = if (inc) 0xFFF1F3F4.toInt() else col(R.color.text_primary)
+                          val cardC = if (inc) 0xFF3A3645.toInt() else col(R.color.tab_card)
+                          val thumbC = if (inc) 0xFF4A4658.toInt() else col(R.color.tab_thumb)
+
+                          val host = try { Uri.parse(t.url).host ?: "" } catch (e: Exception) { "" }
+                          val letter = (host.removePrefix("www.").firstOrNull() ?: '•').uppercaseChar().toString()
+                          val name = if (t.title.isNotEmpty()) t.title else if (host.isNotEmpty()) host else "Thẻ mới"
+
+                          val card = LinearLayout(ctx)
+                          card.orientation = LinearLayout.VERTICAL
+                          card.setPadding(dp(8), dp(8), dp(8), dp(8))
+                          val bg = rounded(cardC, dp(26))
+                          if (idx == currentIndex) bg.setStroke(dp(2), col(R.color.accent))
+                          card.background = bg
+                          card.setOnClickListener {
+                              selectTab(idx)
+                              hideSwitcher()
+                          }
+
+                          val head = LinearLayout(ctx)
+                          head.orientation = LinearLayout.HORIZONTAL
+                          head.gravity = Gravity.CENTER_VERTICAL
+                          head.setPadding(dp(4), dp(2), dp(0), dp(8))
+
+                          val fav = TextView(ctx)
+                          fav.layoutParams = LinearLayout.LayoutParams(dp(26), dp(26))
+                          fav.gravity = Gravity.CENTER
+                          fav.text = letter
+                          fav.textSize = 13f
+                          fav.setTextColor(Color.WHITE)
+                          fav.typeface = android.graphics.Typeface.DEFAULT_BOLD
+                          val oval = GradientDrawable()
+                          oval.shape = GradientDrawable.OVAL
+                          oval.setColor(palette[(host.hashCode() and 0x7fffffff) % palette.size])
+                          fav.background = oval
+                          head.addView(fav)
+
+                          val title = TextView(ctx)
+                          title.layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                          title.setPadding(dp(10), 0, dp(4), 0)
+                          title.text = name
+                          title.textSize = 15f
+                          title.maxLines = 1
+                          title.ellipsize = TextUtils.TruncateAt.END
+                          title.setTextColor(textC)
+                          head.addView(title)
+
+                          val x = TextView(ctx)
+                          x.text = "✕"
+                          x.textSize = 18f
+                          x.setPadding(dp(8), dp(4), dp(8), dp(4))
+                          x.setTextColor(textC)
+                          x.setOnClickListener {
+                              closeTab(idx)
+                              refreshSwitcher()
+                          }
+                          head.addView(x)
+                          card.addView(head)
+
+                          val img = ImageView(ctx)
+                          img.layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(180))
+                          img.scaleType = ImageView.ScaleType.CENTER_CROP
+                          img.background = rounded(thumbC, dp(18))
+                          img.clipToOutline = true
+                          img.outlineProvider = object : ViewOutlineProvider() {
+                              override fun getOutline(view: View, outline: Outline) {
+                                  outline.setRoundRect(0, 0, view.width, view.height, dp(18).toFloat())
+                              }
+                          }
+                          val th = t.thumb
+                          if (th != null) img.setImageBitmap(th)
+                          card.addView(img)
+                          return card
+                      }
+                  }
+                  tabGrid.adapter = gridAdapter
+
+                  val btnNew = findViewById<ImageView>(R.id.btn_new_tab)
+                  btnNew.background = rounded(0xFF34A853.toInt(), dp(20))
+                  btnNew.setOnClickListener {
+                      val inc = switcherIncognito
+                      hideSwitcher()
+                      createTab(homeUrl(), incognito = inc)
+                  }
+                  findViewById<View>(R.id.mode_normal).setOnClickListener {
+                      switcherIncognito = false
+                      refreshSwitcher()
+                  }
+                  findViewById<View>(R.id.mode_incognito).setOnClickListener {
+                      switcherIncognito = true
+                      refreshSwitcher()
+                  }
+                  findViewById<View>(R.id.btn_switcher_menu).setOnClickListener {
+                      val label = if (switcherIncognito) "Đóng tất cả thẻ ẩn danh" else "Đóng tất cả thẻ thường"
+                      AlertDialog.Builder(this, R.style.GlassDialog)
+                          .setItems(arrayOf(label)) { _, _ -> closeAllTabs(switcherIncognito) }
+                          .setNegativeButton("Hủy", null)
+                          .show()
+                  }
+              }
+
+              private fun openSwitcher() {
+                  val cur = current()
+                  switcherIncognito = cur?.incognito == true
+                  urlBar.clearFocus()
+                  tabSearch.setText("")
+                  if (cur != null && !inFullScreen) {
+                      try {
+                          geckoView.capturePixels().accept(
+                              { bmp ->
+                                  if (bmp != null) {
+                                      cur.thumb = makeThumb(bmp)
+                                      gridAdapter?.notifyDataSetChanged()
+                                  }
+                              },
+                              { }
+                          )
+                      } catch (e: Exception) {
+                      }
+                  }
+                  switcher.visibility = View.VISIBLE
+                  refreshSwitcher()
+              }
+
+              private fun hideSwitcher() {
+                  switcher.visibility = View.GONE
+                  tabSearch.clearFocus()
+                  val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+                  imm.hideSoftInputFromWindow(tabSearch.windowToken, 0)
+              }
+
+              private fun refreshSwitcher() {
+                  val inc = switcherIncognito
+                  val q = switcherFilter.lowercase()
+                  shown = tabs.indices.filter { i ->
+                      val t = tabs[i]
+                      t.incognito == inc && (q.isEmpty() || t.title.lowercase().contains(q) || t.url.lowercase().contains(q))
+                  }
+                  val iconC = if (inc) 0xFFF1F3F4.toInt() else col(R.color.icon)
+                  val boxC = if (inc) 0xFF3A3645.toInt() else col(R.color.search_bg)
+                  switcher.setBackgroundColor(if (inc) 0xFF1E1B26.toInt() else col(R.color.switcher_bg))
+                  findViewById<View>(R.id.search_box).background = rounded(boxC, dp(28))
+                  tabSearch.setTextColor(iconC)
+                  tabSearch.setHintTextColor(if (inc) 0xFFB0B3BA.toInt() else col(R.color.text_hint))
+                  findViewById<ImageView>(R.id.search_icon).setColorFilter(iconC)
+                  findViewById<ImageView>(R.id.mode_incognito_icon).setColorFilter(iconC)
+                  findViewById<ImageView>(R.id.btn_switcher_menu).setColorFilter(iconC)
+                  findViewById<View>(R.id.segment).background = rounded(boxC, dp(32))
+                  val sel = rounded(if (inc) 0xFF55506A.toInt() else col(R.color.seg_selected), dp(24))
+                  findViewById<View>(R.id.mode_normal).background = if (!inc) sel else null
+                  findViewById<View>(R.id.mode_incognito).background = if (inc) sel else null
+                  val count = findViewById<TextView>(R.id.mode_normal_count)
+                  count.text = tabs.count { !it.incognito }.toString()
+                  count.setTextColor(iconC)
+                  val ring = GradientDrawable()
+                  ring.cornerRadius = dp(9).toFloat()
+                  ring.setStroke(dp(2), iconC)
+                  ring.setColor(Color.TRANSPARENT)
+                  count.background = ring
+                  gridAdapter?.notifyDataSetChanged()
+              }
+
+              private fun closeAllTabs(incognito: Boolean) {
+                  for (i in tabs.indices.reversed()) {
+                      if (tabs[i].incognito == incognito) closeTab(i)
+                  }
+                  if (!incognito && tabs.none { !it.incognito }) createTab(homeUrl(), select = false)
+                  refreshSwitcher()
               }
 
               // ---------- Danh sách (tab / dấu trang / lịch sử) ----------
@@ -1651,6 +2096,11 @@ jobs:
             } >> "$GITHUB_STEP_SUMMARY"
           fi
           exit $CODE
+
+      - name: Kiểm tra chữ ký APK
+        run: |
+          APKSIGNER=$(ls $ANDROID_HOME/build-tools/*/apksigner | tail -1)
+          "$APKSIGNER" verify --verbose proj/app/build/outputs/apk/debug/app-debug.apk || true
 
       - uses: actions/upload-artifact@v4
         with:
