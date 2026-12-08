@@ -2110,4 +2110,459 @@ jobs:
                           extension: WebExtension,
                           permissions: Array<String>,
                           origins: Array<String>,
+                          dataCollectionPermissions: Array<String>
+                      ): GeckoResult<WebExtension.PermissionPromptResponse>? =
+                          GeckoResult.fromValue(WebExtension.PermissionPromptResponse(true, false, false))
+                  }
+
+                  controller.list().accept { installed ->
+                      val ub = installed?.firstOrNull { it.metaData.name?.contains("uBlock", true) == true }
+                      if (enabled) {
+                          if (ub != null) {
+                              markAdBlockReady()
+                              if (userAction) current()?.session?.reload()
+                          } else {
+                              controller.install(UBLOCK_XPI).accept(
+                                  {
+                                      markAdBlockReady()
+                                      Toast.makeText(this, "Đã bật chặn quảng cáo", Toast.LENGTH_SHORT).show()
+                                      if (userAction) current()?.session?.reload()
+                                  },
+                                  { Toast.makeText(this, "Không cài được uBlock Origin", Toast.LENGTH_LONG).show() }
+                              )
+                          }
+                      } else {
+                          adBlockReady = false
+                          btnShield.alpha = 0.35f
+                          if (ub != null) {
+                              controller.uninstall(ub).accept(
+                                  {
+                                      Toast.makeText(this, "Đã tắt chặn quảng cáo", Toast.LENGTH_SHORT).show()
+                                      if (userAction) current()?.session?.reload()
+                                  },
+                                  { Toast.makeText(this, "Không tắt được chặn quảng cáo", Toast.LENGTH_LONG).show() }
+                              )
+                          }
+                      }
+                  }
+              }
+
+              private fun toggleAdBlock() {
+                  val on = !prefs.getBoolean("adblock", true)
+                  prefs.edit().putBoolean("adblock", on).apply()
+                  Toast.makeText(
+                      this,
+                      if (on) "Đang bật chặn quảng cáo…" else "Đang tắt chặn quảng cáo…",
+                      Toast.LENGTH_SHORT
+                  ).show()
+                  applyAdBlock(getRuntime(this), true)
+              }
+
+              // ---------- Phát nền ----------
+
+              private fun updateBgService() {
+                  val i = Intent(this, KeepAliveService::class.java)
+                  if (prefs.getBoolean("bgplay", true)) {
+                      ContextCompat.startForegroundService(this, i)
+                  } else {
+                      stopService(i)
+                  }
+              }
+
+              private fun toggleBackgroundPlay() {
+                  val on = !prefs.getBoolean("bgplay", true)
+                  prefs.edit().putBoolean("bgplay", on).apply()
+                  if (on && Build.VERSION.SDK_INT >= 33) {
+                      requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
+                  }
+                  updateBgService()
+                  Toast.makeText(this, if (on) "Đã bật phát nền" else "Đã tắt phát nền", Toast.LENGTH_SHORT).show()
+              }
+
+              private fun keepSessionActive() {
+                  if (!prefs.getBoolean("bgplay", true)) return
+                  current()?.session?.setActive(true)
+              }
+
+              // ---------- Vòng đời ----------
+
+              override fun onStop() {
+                  super.onStop()
+                  keepSessionActive()
+                  geckoView.postDelayed({ keepSessionActive() }, 500)
+              }
+
+              override fun onPause() {
+                  hideSuggest()
+                  saveTabs()
+                  super.onPause()
+              }
+
+              override fun onDestroy() {
+                  if (geckoView.session != null) geckoView.releaseSession()
+                  if (isFinishing) {
+                      for (t in tabs) {
+                          if (t.session.isOpen) t.session.close()
+                      }
+                      tabs.clear()
+                      currentIndex = 0
+                      stopService(Intent(this, KeepAliveService::class.java))
+                  }
+                  super.onDestroy()
+              }
+          }
+          EOF
+
+          cat > app/src/main/java/com/example/browser/KeepAliveService.kt << 'EOF'
+          package com.example.browser
+
+          import android.app.Notification
+          import android.app.NotificationChannel
+          import android.app.NotificationManager
+          import android.app.PendingIntent
+          import android.app.Service
+          import android.content.Intent
+          import android.content.pm.ServiceInfo
+          import android.graphics.drawable.Icon
+          import android.media.MediaMetadata
+          import android.media.session.MediaSession
+          import android.media.session.PlaybackState
+          import android.os.Build
+          import android.os.IBinder
+          import android.os.PowerManager
+
+          class KeepAliveService : Service() {
+
+              private var wakeLock: PowerManager.WakeLock? = null
+              private var session: MediaSession? = null
+
+              override fun onBind(intent: Intent?): IBinder? = null
+
+              override fun onCreate() {
+                  super.onCreate()
+                  val nm = getSystemService(NotificationManager::class.java)
+                  nm.createNotificationChannel(
+                      NotificationChannel("bg_play", "Phát nền", NotificationManager.IMPORTANCE_LOW)
+                  )
+                  MediaState.listener = { refresh() }
+              }
+
+              override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+                  when (intent?.action) {
+                      "STOP" -> {
+                          stopForeground(STOP_FOREGROUND_REMOVE)
+                          stopSelf()
+                          return START_NOT_STICKY
+                      }
+                      "TOGGLE" -> {
+                          if (MediaState.playing) MediaState.onPause?.invoke() else MediaState.onPlay?.invoke()
+                          return START_NOT_STICKY
+                      }
+                      "NEXT" -> {
+                          MediaState.onNext?.invoke()
+                          return START_NOT_STICKY
+                      }
+                      "PREV" -> {
+                          MediaState.onPrev?.invoke()
+                          return START_NOT_STICKY
+                      }
+                  }
+
+                  refresh()
+
+                  if (wakeLock == null) {
+                      val pm = getSystemService(PowerManager::class.java)
+                      wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "mybrowser:bgplay")
+                      wakeLock?.acquire(6 * 60 * 60 * 1000L)
+                  }
+                  return START_NOT_STICKY
+              }
+
+              private fun serviceIntent(action: String, code: Int): PendingIntent =
+                  PendingIntent.getService(
+                      this, code,
+                      Intent(this, KeepAliveService::class.java).setAction(action),
+                      PendingIntent.FLAG_IMMUTABLE
+                  )
+
+              private fun action(iconRes: Int, label: String, act: String, code: Int): Notification.Action =
+                  Notification.Action.Builder(
+                      Icon.createWithResource(this, iconRes), label, serviceIntent(act, code)
+                  ).build()
+
+              private fun ensureSession(): MediaSession {
+                  var s = session
+                  if (s == null) {
+                      s = MediaSession(this, "MyBrowser")
+                      s.setCallback(object : MediaSession.Callback() {
+                          override fun onPlay() {
+                              MediaState.onPlay?.invoke()
+                          }
+
+                          override fun onPause() {
+                              MediaState.onPause?.invoke()
+                          }
+
+                          override fun onSkipToNext() {
+                              MediaState.onNext?.invoke()
+                          }
+
+                          override fun onSkipToPrevious() {
+                              MediaState.onPrev?.invoke()
+                          }
+
+                          override fun onSeekTo(pos: Long) {
+                              MediaState.onSeek?.invoke(pos)
+                          }
+                      })
+                      s.setActive(true)
+                      session = s
+                  }
+                  return s
+              }
+
+              private fun refresh() {
+                  val open = PendingIntent.getActivity(
+                      this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE
+                  )
+                  val builder = Notification.Builder(this, "bg_play")
+                      .setSmallIcon(android.R.drawable.ic_media_play)
+                      .setContentIntent(open)
+                      .setOngoing(true)
+
+                  if (MediaState.active) {
+                      val s = ensureSession()
+
+                      val md = MediaMetadata.Builder()
+                          .putString(MediaMetadata.METADATA_KEY_TITLE, MediaState.title)
+                          .putString(MediaMetadata.METADATA_KEY_ARTIST, MediaState.artist)
+                      if (MediaState.durationMs > 0) {
+                          md.putLong(MediaMetadata.METADATA_KEY_DURATION, MediaState.durationMs)
+                      }
+                      val art = MediaState.artwork
+                      if (art != null) md.putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, art)
+                      s.setMetadata(md.build())
+
+                      val actions = PlaybackState.ACTION_PLAY or
+                          PlaybackState.ACTION_PAUSE or
+                          PlaybackState.ACTION_PLAY_PAUSE or
+                          PlaybackState.ACTION_SKIP_TO_NEXT or
+                          PlaybackState.ACTION_SKIP_TO_PREVIOUS or
+                          PlaybackState.ACTION_SEEK_TO
+                      val state = if (MediaState.playing) PlaybackState.STATE_PLAYING else PlaybackState.STATE_PAUSED
+                      s.setPlaybackState(
+                          PlaybackState.Builder()
+                              .setActions(actions)
+                              .setState(state, MediaState.positionMs, if (MediaState.playing) 1f else 0f)
+                              .build()
+                      )
+
+                      builder
+                          .setContentTitle(if (MediaState.title.isEmpty()) "Đang phát" else MediaState.title)
+                          .setContentText(MediaState.artist)
+                          .setVisibility(Notification.VISIBILITY_PUBLIC)
+                          .setCategory(Notification.CATEGORY_TRANSPORT)
+                          .addAction(action(android.R.drawable.ic_media_previous, "Trước", "PREV", 2))
+                          .addAction(
+                              action(
+                                  if (MediaState.playing) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play,
+                                  if (MediaState.playing) "Tạm dừng" else "Phát",
+                                  "TOGGLE", 3
+                              )
+                          )
+                          .addAction(action(android.R.drawable.ic_media_next, "Tiếp", "NEXT", 4))
+                          .setStyle(
+                              Notification.MediaStyle()
+                                  .setMediaSession(s.sessionToken)
+                                  .setShowActionsInCompactView(0, 1, 2)
+                          )
+                      if (art != null) builder.setLargeIcon(art)
+                  } else {
+                      session?.release()
+                      session = null
+                      builder
+                          .setContentTitle("My Browser")
+                          .setContentText("Cho phép phát video và âm thanh khi tắt màn hình")
+                          .addAction(action(android.R.drawable.ic_menu_close_clear_cancel, "Dừng", "STOP", 1))
+                  }
+
+                  val notification = builder.build()
+                  if (Build.VERSION.SDK_INT >= 29) {
+                      startForeground(1, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
+                  } else {
+                      startForeground(1, notification)
+                  }
+              }
+
+              override fun onDestroy() {
+                  MediaState.listener = null
+                  session?.release()
+                  session = null
+                  wakeLock?.let { if (it.isHeld) it.release() }
+                  wakeLock = null
+                  super.onDestroy()
+              }
+          }
+          EOF
+
+          cat > app/src/main/java/com/example/browser/MediaState.kt << 'EOF'
+          package com.example.browser
+
+          import android.graphics.Bitmap
+
+          object MediaState {
+              var active = false
+              var playing = false
+              var title = ""
+              var artist = ""
+              var artwork: Bitmap? = null
+              var durationMs = 0L
+              var positionMs = 0L
+
+              var onPlay: (() -> Unit)? = null
+              var onPause: (() -> Unit)? = null
+              var onNext: (() -> Unit)? = null
+              var onPrev: (() -> Unit)? = null
+              var onSeek: ((Long) -> Unit)? = null
+
+              var listener: (() -> Unit)? = null
+
+              fun changed() {
+                  listener?.invoke()
+              }
+
+              fun clear() {
+                  active = false
+                  playing = false
+                  title = ""
+                  artist = ""
+                  artwork = null
+                  durationMs = 0L
+                  positionMs = 0L
+                  onPlay = null
+                  onPause = null
+                  onNext = null
+                  onPrev = null
+                  onSeek = null
+              }
+          }
+          EOF
+
+          cat > app/src/main/res/values/ic_launcher_background.xml << 'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <color name="ic_launcher_background">#FFFFFF</color>
+          </resources>
+          EOF
+
+          for N in ic_launcher ic_launcher_round; do
+          cat > "app/src/main/res/mipmap-anydpi-v26/$N.xml" << 'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+              <background android:drawable="@color/ic_launcher_background" />
+              <foreground android:drawable="@mipmap/ic_launcher_foreground" />
+          </adaptive-icon>
+          EOF
+          done
+
+          if ! command -v convert > /dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq imagemagick
+          fi
+          if [ -f "../icon.png" ]; then
+            convert "../icon.png" -trim +repage /tmp/icon_trim.png
+          else
+            convert -size 512x512 xc:'#1A73E8' /tmp/icon_trim.png
+          fi
+          for PAIR in mdpi:108 hdpi:162 xhdpi:216 xxhdpi:324 xxxhdpi:432; do
+            D="${PAIR%%:*}"
+            S="${PAIR##*:}"
+            INNER=$(( S * 60 / 100 ))
+            mkdir -p "app/src/main/res/mipmap-$D"
+            convert /tmp/icon_trim.png -resize "${INNER}x${INNER}" -background none -gravity center -extent "${S}x${S}" "app/src/main/res/mipmap-$D/ic_launcher_foreground.png"
+          done
+
+      - name: Chọn phiên bản GeckoView
+        working-directory: proj
+        env:
+          GV_INPUT: ${{ github.event.inputs.geckoview_version }}
+        run: |
+          ART=""
+          VER=""
+          for A in geckoview-omni geckoview; do
+            META=$(curl -fsSL "https://maven.mozilla.org/maven2/org/mozilla/geckoview/$A/maven-metadata.xml" || true)
+            if [ -n "$META" ]; then
+              V=$(echo "$META" | grep -oP '(?<=<release>)[^<]+' | head -1 || true)
+              if [ -z "$V" ]; then V=$(echo "$META" | grep -oP '(?<=<latest>)[^<]+' | head -1 || true); fi
+              if [ -z "$V" ]; then V=$(echo "$META" | grep -oP '(?<=<version>)[^<]+' | tail -1 || true); fi
+              if [ -n "$V" ]; then ART="$A"; VER="$V"; break; fi
+            fi
+          done
+          if [ -n "$GV_INPUT" ] && [ "$GV_INPUT" != "auto" ]; then VER="$GV_INPUT"; fi
+          if [ -z "$ART" ] || [ -z "$VER" ]; then echo "Không tìm được GeckoView"; exit 1; fi
+          echo "Dùng $ART:$VER"
+          echo "GV_ART=$ART" >> "$GITHUB_ENV"
+          echo "GV_VER=$VER" >> "$GITHUB_ENV"
+
+      - name: Khóa ký cố định (để cài đè không cần gỡ app)
+        run: |
+          mkdir -p ~/.android
+          if [ -f keystore/debug.keystore ]; then
+            cp keystore/debug.keystore ~/.android/debug.keystore
+          else
+            keytool -genkeypair -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+            mkdir -p keystore
+            cp ~/.android/debug.keystore keystore/debug.keystore
+            git config user.name "github-actions"
+            git config user.email "github-actions@users.noreply.github.com"
+            git add keystore/debug.keystore
+            git commit -m "Thêm khóa ký cố định"
+            git push || echo "Không push được khóa, lần build sau sẽ tạo khóa khác"
+          fi
+
+      - name: Build APK
+        working-directory: proj
+        run: |
+          set +e
+          gradle assembleDebug -PgeckoViewArtifact="$GV_ART" -PgeckoViewVersion="$GV_VER" 2>&1 | tee build.log
+          CODE=${PIPESTATUS[0]}
+          if [ "$CODE" -ne 0 ]; then
+            {
+              echo "## Lỗi build"
+              echo '```'
+              grep -E "^e: " build.log | sed 's#file:///home/runner/work/[^/]*/[^/]*/##' | head -30 | fold -w 70
+              sed -n '/What went wrong/,/\* Try:/p' build.log | head -120
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit $CODE
+
+      - name: Kiểm tra chữ ký APK
+        run: |
+          APKSIGNER=$(ls $ANDROID_HOME/build-tools/*/apksigner | tail -1)
+          "$APKSIGNER" verify --verbose proj/app/build/outputs/apk/debug/app-debug.apk || true
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MyBrowser-debug-apk
+          path: proj/app/build/outputs/apk/debug/*.apk
+
+      - name: Phát hành APK để tải trực tiếp
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cp proj/app/build/outputs/apk/debug/app-debug.apk MyBrowser.apk
+          gh release create "build-${{ github.run_number }}" MyBrowser.apk \
+            --title "MyBrowser build ${{ github.run_number }}" \
+            --notes "Tải file MyBrowser.apk bên dưới rồi cài đặt." \
+            --latest
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: build-log
+          path: proj/build.log
+          if-no-files-found: ignore
+
+                          
                    
