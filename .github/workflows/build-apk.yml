@@ -2563,6 +2563,3 @@ jobs:
           name: build-log
           path: proj/build.log
           if-no-files-found: ignore
-
-                          
-                   
