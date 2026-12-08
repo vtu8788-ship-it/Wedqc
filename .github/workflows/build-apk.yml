@@ -117,26 +117,69 @@ jobs:
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
               <uses-permission android:name="android.permission.INTERNET" />
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+              <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+              <uses-permission android:name="android.permission.WAKE_LOCK" />
 
               <application
                   android:allowBackup="true"
                   android:icon="@mipmap/ic_launcher"
                   android:roundIcon="@mipmap/ic_launcher_round"
                   android:label="My Browser"
-                  android:theme="@style/Theme.AppCompat.Light.NoActionBar">
+                  android:theme="@style/Theme.AppCompat.DayNight.NoActionBar">
 
                   <activity
                       android:name=".MainActivity"
                       android:exported="true"
+                      android:launchMode="singleTask"
                       android:configChanges="orientation|screenSize|keyboardHidden"
                       android:windowSoftInputMode="adjustResize">
                       <intent-filter>
                           <action android:name="android.intent.action.MAIN" />
                           <category android:name="android.intent.category.LAUNCHER" />
                       </intent-filter>
+                      <intent-filter>
+                          <action android:name="android.intent.action.VIEW" />
+                          <category android:name="android.intent.category.DEFAULT" />
+                          <category android:name="android.intent.category.BROWSABLE" />
+                          <data android:scheme="http" />
+                          <data android:scheme="https" />
+                      </intent-filter>
                   </activity>
+
+                  <service
+                      android:name=".KeepAliveService"
+                      android:exported="false"
+                      android:foregroundServiceType="mediaPlayback" />
               </application>
           </manifest>
+          EOF
+
+          mkdir -p app/src/main/res/values-night
+
+          cat > app/src/main/res/values/colors.xml << 'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <color name="bg">#FFFFFF</color>
+              <color name="bar">#F1F3F4</color>
+              <color name="text_primary">#202124</color>
+              <color name="text_hint">#80868B</color>
+              <color name="icon">#3C4043</color>
+              <color name="divider">#DADCE0</color>
+          </resources>
+          EOF
+
+          cat > app/src/main/res/values-night/colors.xml << 'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <color name="bg">#202124</color>
+              <color name="bar">#303134</color>
+              <color name="text_primary">#E8EAED</color>
+              <color name="text_hint">#9AA0A6</color>
+              <color name="icon">#E8EAED</color>
+              <color name="divider">#3C4043</color>
+          </resources>
           EOF
 
           icon() {
@@ -152,19 +195,21 @@ jobs:
           </vector>
           EOF
           }
-          icon ic_back "M20,11H7.83l5.59,-5.59L12,4l-8,8 8,8 1.41,-1.41L7.83,13H20v-2z" "#3C4043"
-          icon ic_forward "M12,4l-1.41,1.41L16.17,11H4v2h12.17l-5.58,5.59L12,20l8,-8z" "#3C4043"
-          icon ic_home "M10,20v-6h4v6h5v-8h3L12,3 2,12h3v8z" "#3C4043"
-          icon ic_refresh "M17.65,6.35C16.2,4.9 14.21,4 12,4c-4.42,0 -7.99,3.58 -7.99,8s3.57,8 7.99,8c3.73,0 6.84,-2.55 7.73,-6h-2.08c-0.82,2.33 -3.04,4 -5.65,4 -3.31,0 -6,-2.69 -6,-6s2.69,-6 6,-6c1.66,0 3.14,0.69 4.22,1.78L13,11h7V4l-2.35,2.35z" "#3C4043"
-          icon ic_menu "M6,10c-1.1,0 -2,0.9 -2,2s0.9,2 2,2 2,-0.9 2,-2 -0.9,-2 -2,-2zM18,10c-1.1,0 -2,0.9 -2,2s0.9,2 2,2 2,-0.9 2,-2 -0.9,-2 -2,-2zM12,10c-1.1,0 -2,0.9 -2,2s0.9,2 2,2 2,-0.9 2,-2 -0.9,-2 -2,-2z" "#3C4043"
-          icon ic_lock "M18,8h-1V6c0,-2.76 -2.24,-5 -5,-5S7,3.24 7,6v2H6c-1.1,0 -2,0.9 -2,2v10c0,1.1 0.9,2 2,2h12c1.1,0 2,-0.9 2,-2V10c0,-1.1 -0.9,-2 -2,-2zM12,17c-1.1,0 -2,-0.9 -2,-2s0.9,-2 2,-2 2,0.9 2,2 -0.9,2 -2,2zM15.1,8H8.9V6c0,-1.71 1.39,-3.1 3.1,-3.1 1.71,0 3.1,1.39 3.1,3.1v2z" "#80868B"
+          icon ic_back "M20,11H7.83l5.59,-5.59L12,4l-8,8 8,8 1.41,-1.41L7.83,13H20v-2z" "#FFFFFF"
+          icon ic_forward "M12,4l-1.41,1.41L16.17,11H4v2h12.17l-5.58,5.59L12,20l8,-8z" "#FFFFFF"
+          icon ic_home "M10,20v-6h4v6h5v-8h3L12,3 2,12h3v8z" "#FFFFFF"
+          icon ic_refresh "M17.65,6.35C16.2,4.9 14.21,4 12,4c-4.42,0 -7.99,3.58 -7.99,8s3.57,8 7.99,8c3.73,0 6.84,-2.55 7.73,-6h-2.08c-0.82,2.33 -3.04,4 -5.65,4 -3.31,0 -6,-2.69 -6,-6s2.69,-6 6,-6c1.66,0 3.14,0.69 4.22,1.78L13,11h7V4l-2.35,2.35z" "#FFFFFF"
+          icon ic_menu "M6,10c-1.1,0 -2,0.9 -2,2s0.9,2 2,2 2,-0.9 2,-2 -0.9,-2 -2,-2zM18,10c-1.1,0 -2,0.9 -2,2s0.9,2 2,2 2,-0.9 2,-2 -0.9,-2 -2,-2zM12,10c-1.1,0 -2,0.9 -2,2s0.9,2 2,2 2,-0.9 2,-2 -0.9,-2 -2,-2z" "#FFFFFF"
+          icon ic_lock "M18,8h-1V6c0,-2.76 -2.24,-5 -5,-5S7,3.24 7,6v2H6c-1.1,0 -2,0.9 -2,2v10c0,1.1 0.9,2 2,2h12c1.1,0 2,-0.9 2,-2V10c0,-1.1 -0.9,-2 -2,-2zM12,17c-1.1,0 -2,-0.9 -2,-2s0.9,-2 2,-2 2,0.9 2,2 -0.9,2 -2,2zM15.1,8H8.9V6c0,-1.71 1.39,-3.1 3.1,-3.1 1.71,0 3.1,1.39 3.1,3.1v2z" "#FFFFFF"
           icon ic_shield "M12,1L3,5v6c0,5.55 3.84,10.74 9,12 5.16,-1.26 9,-6.45 9,-12V5l-9,-4zM10,17l-4,-4 1.41,-1.41L10,14.17l6.59,-6.59L18,9l-8,8z" "#1E8E3E"
+          icon ic_star "M12,17.27L18.18,21l-1.64,-7.03L22,9.24l-7.19,-0.61L12,2 9.19,8.63 2,9.24l5.46,4.73L5.82,21z" "#FFFFFF"
+          icon ic_tabs "M18,4H6C4.9,4 4,4.9 4,6v12c0,1.1 0.9,2 2,2h12c1.1,0 2,-0.9 2,-2V6C20,4.9 19.1,4 18,4zM18,18H6V6h12V18z" "#FFFFFF"
 
           cat > app/src/main/res/drawable/bg_pill.xml << 'EOF'
           <?xml version="1.0" encoding="utf-8"?>
           <shape xmlns:android="http://schemas.android.com/apk/res/android"
               android:shape="rectangle">
-              <solid android:color="#F1F3F4" />
+              <solid android:color="@color/bar" />
               <corners android:radius="22dp" />
           </shape>
           EOF
@@ -174,7 +219,7 @@ jobs:
           <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
               android:layout_width="match_parent"
               android:layout_height="match_parent"
-              android:background="#FFFFFF"
+              android:background="@color/bg"
               android:orientation="vertical">
 
               <LinearLayout
@@ -189,13 +234,14 @@ jobs:
                       android:gravity="center_vertical"
                       android:orientation="horizontal"
                       android:paddingStart="14dp"
-                      android:paddingEnd="8dp">
+                      android:paddingEnd="4dp">
 
                       <ImageView
                           android:layout_width="16dp"
                           android:layout_height="16dp"
                           android:importantForAccessibility="no"
-                          android:src="@drawable/ic_lock" />
+                          android:src="@drawable/ic_lock"
+                          android:tint="@color/text_hint" />
 
                       <EditText
                           android:id="@+id/url_bar"
@@ -210,9 +256,18 @@ jobs:
                           android:paddingStart="8dp"
                           android:paddingEnd="8dp"
                           android:selectAllOnFocus="true"
-                          android:textColor="#202124"
-                          android:textColorHint="#80868B"
+                          android:textColor="@color/text_primary"
+                          android:textColorHint="@color/text_hint"
                           android:textSize="14sp" />
+
+                      <ImageView
+                          android:id="@+id/btn_star"
+                          android:layout_width="40dp"
+                          android:layout_height="40dp"
+                          android:background="?attr/selectableItemBackgroundBorderless"
+                          android:contentDescription="Dấu trang"
+                          android:padding="9dp"
+                          android:src="@drawable/ic_star" />
 
                       <ImageView
                           android:id="@+id/btn_shield"
@@ -244,7 +299,7 @@ jobs:
               <View
                   android:layout_width="match_parent"
                   android:layout_height="0.5dp"
-                  android:background="#DADCE0" />
+                  android:background="@color/divider" />
 
               <LinearLayout
                   android:layout_width="match_parent"
@@ -258,7 +313,8 @@ jobs:
                       android:layout_weight="1"
                       android:background="?attr/selectableItemBackgroundBorderless"
                       android:contentDescription="Quay lại"
-                      android:src="@drawable/ic_back" />
+                      android:src="@drawable/ic_back"
+                      android:tint="@color/icon" />
 
                   <ImageButton
                       android:id="@+id/btn_forward"
@@ -267,7 +323,8 @@ jobs:
                       android:layout_weight="1"
                       android:background="?attr/selectableItemBackgroundBorderless"
                       android:contentDescription="Tiến tới"
-                      android:src="@drawable/ic_forward" />
+                      android:src="@drawable/ic_forward"
+                      android:tint="@color/icon" />
 
                   <ImageButton
                       android:id="@+id/btn_home"
@@ -276,7 +333,8 @@ jobs:
                       android:layout_weight="1"
                       android:background="?attr/selectableItemBackgroundBorderless"
                       android:contentDescription="Trang chủ"
-                      android:src="@drawable/ic_home" />
+                      android:src="@drawable/ic_home"
+                      android:tint="@color/icon" />
 
                   <ImageButton
                       android:id="@+id/btn_reload"
@@ -285,7 +343,35 @@ jobs:
                       android:layout_weight="1"
                       android:background="?attr/selectableItemBackgroundBorderless"
                       android:contentDescription="Tải lại"
-                      android:src="@drawable/ic_refresh" />
+                      android:src="@drawable/ic_refresh"
+                      android:tint="@color/icon" />
+
+                  <FrameLayout
+                      android:id="@+id/btn_tabs"
+                      android:layout_width="0dp"
+                      android:layout_height="match_parent"
+                      android:layout_weight="1"
+                      android:background="?attr/selectableItemBackgroundBorderless"
+                      android:contentDescription="Thẻ">
+
+                      <ImageView
+                          android:layout_width="26dp"
+                          android:layout_height="26dp"
+                          android:layout_gravity="center"
+                          android:importantForAccessibility="no"
+                          android:src="@drawable/ic_tabs"
+                          android:tint="@color/icon" />
+
+                      <TextView
+                          android:id="@+id/tab_count"
+                          android:layout_width="wrap_content"
+                          android:layout_height="wrap_content"
+                          android:layout_gravity="center"
+                          android:text="1"
+                          android:textColor="@color/icon"
+                          android:textSize="11sp"
+                          android:textStyle="bold" />
+                  </FrameLayout>
 
                   <ImageButton
                       android:id="@+id/btn_menu"
@@ -294,7 +380,8 @@ jobs:
                       android:layout_weight="1"
                       android:background="?attr/selectableItemBackgroundBorderless"
                       android:contentDescription="Menu"
-                      android:src="@drawable/ic_menu" />
+                      android:src="@drawable/ic_menu"
+                      android:tint="@color/icon" />
               </LinearLayout>
           </LinearLayout>
           EOF
@@ -302,53 +389,81 @@ jobs:
           cat > app/src/main/java/com/example/browser/MainActivity.kt << 'EOF'
           package com.example.browser
 
+          import android.Manifest
           import android.content.Context
           import android.content.Intent
+          import android.content.SharedPreferences
+          import android.os.Build
           import android.os.Bundle
-          import android.view.inputmethod.EditorInfo
+          import android.text.InputType
+          import android.text.TextUtils
+          import android.view.Gravity
           import android.view.View
+          import android.view.ViewGroup
+          import android.view.inputmethod.EditorInfo
+          import android.widget.BaseAdapter
           import android.widget.EditText
           import android.widget.ImageButton
           import android.widget.ImageView
+          import android.widget.LinearLayout
           import android.widget.PopupMenu
           import android.widget.ProgressBar
+          import android.widget.TextView
           import android.widget.Toast
           import androidx.activity.OnBackPressedCallback
+          import androidx.appcompat.app.AlertDialog
           import androidx.appcompat.app.AppCompatActivity
+          import androidx.appcompat.app.AppCompatDelegate
+          import androidx.core.content.ContextCompat
+          import org.json.JSONArray
+          import org.json.JSONObject
           import org.mozilla.geckoview.GeckoResult
           import org.mozilla.geckoview.GeckoRuntime
+          import org.mozilla.geckoview.GeckoRuntimeSettings
           import org.mozilla.geckoview.GeckoSession
           import org.mozilla.geckoview.GeckoView
           import org.mozilla.geckoview.WebExtension
           import org.mozilla.geckoview.WebExtensionController
 
+          class Tab(val session: GeckoSession) {
+              var url: String = ""
+              var title: String = ""
+              var canGoBack = false
+              var canGoForward = false
+              var pendingUrl: String? = null
+          }
+
+          class Row(val title: String, val sub: String)
+
           class MainActivity : AppCompatActivity() {
 
+              private lateinit var prefs: SharedPreferences
               private lateinit var geckoView: GeckoView
               private lateinit var urlBar: EditText
               private lateinit var progress: ProgressBar
               private lateinit var btnShield: ImageView
+              private lateinit var btnStar: ImageView
               private lateinit var btnBack: ImageButton
               private lateinit var btnForward: ImageButton
+              private lateinit var tabCount: TextView
 
-              private val session = GeckoSession()
-              private var canGoBack = false
-              private var currentUrl = ""
               private var adBlockReady = false
 
               companion object {
                   private var runtime: GeckoRuntime? = null
+                  val tabs = mutableListOf<Tab>()
+                  var currentIndex = 0
 
                   fun getRuntime(context: Context): GeckoRuntime =
                       runtime ?: GeckoRuntime.create(context.applicationContext).also { runtime = it }
 
-                  const val HOME_URL = "https://duckduckgo.com"
-                  const val SEARCH_URL = "https://duckduckgo.com/?q="
                   const val UBLOCK_XPI =
                       "https://addons.mozilla.org/firefox/downloads/latest/ublock-origin/latest.xpi"
               }
 
               override fun onCreate(savedInstanceState: Bundle?) {
+                  prefs = getSharedPreferences("browser", Context.MODE_PRIVATE)
+                  AppCompatDelegate.setDefaultNightMode(themeMode())
                   super.onCreate(savedInstanceState)
                   setContentView(R.layout.activity_main)
 
@@ -356,79 +471,346 @@ jobs:
                   urlBar = findViewById(R.id.url_bar)
                   progress = findViewById(R.id.progress)
                   btnShield = findViewById(R.id.btn_shield)
+                  btnStar = findViewById(R.id.btn_star)
                   btnBack = findViewById(R.id.btn_back)
                   btnForward = findViewById(R.id.btn_forward)
+                  tabCount = findViewById(R.id.tab_count)
 
                   val rt = getRuntime(this)
+                  applyGeckoScheme(rt)
                   setupAdBlocker(rt)
-                  setupSession(rt)
                   setupControls()
+                  updateBgService()
 
                   onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
                       override fun handleOnBackPressed() {
-                          if (canGoBack) session.goBack() else finish()
+                          val t = current()
+                          if (t != null && t.canGoBack) {
+                              t.session.goBack()
+                          } else if (tabs.size > 1) {
+                              closeTab(currentIndex)
+                          } else {
+                              finish()
+                          }
                       }
                   })
 
-                  setNavEnabled(btnBack, false)
-                  setNavEnabled(btnForward, false)
-                  session.loadUri(HOME_URL)
+                  if (tabs.isEmpty()) {
+                      restoreTabs()
+                  } else {
+                      for (t in tabs) attachDelegates(t)
+                      selectTab(currentIndex.coerceIn(0, tabs.size - 1))
+                  }
+
+                  if (savedInstanceState == null) {
+                      val data = intent?.dataString
+                      if (data != null && data.startsWith("http")) createTab(data)
+                  }
               }
 
-              private fun setNavEnabled(button: ImageButton, enabled: Boolean) {
-                  button.isEnabled = enabled
-                  button.alpha = if (enabled) 1f else 0.35f
+              override fun onNewIntent(intent: Intent) {
+                  super.onNewIntent(intent)
+                  val data = intent.dataString
+                  if (data != null && data.startsWith("http")) createTab(data)
               }
 
-              private fun setupSession(rt: GeckoRuntime) {
-                  session.navigationDelegate = object : GeckoSession.NavigationDelegate {
+              // ---------- Cài đặt ----------
+
+              private fun themeMode(): Int = when (prefs.getInt("theme", 0)) {
+                  1 -> AppCompatDelegate.MODE_NIGHT_NO
+                  2 -> AppCompatDelegate.MODE_NIGHT_YES
+                  else -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
+              }
+
+              private fun applyGeckoScheme(rt: GeckoRuntime) {
+                  val scheme = when (prefs.getInt("theme", 0)) {
+                      1 -> GeckoRuntimeSettings.COLOR_SCHEME_LIGHT
+                      2 -> GeckoRuntimeSettings.COLOR_SCHEME_DARK
+                      else -> GeckoRuntimeSettings.COLOR_SCHEME_SYSTEM
+                  }
+                  rt.settings.setPreferredColorScheme(scheme)
+              }
+
+              private fun homeUrl(): String = prefs.getString("home", "https://www.google.com") ?: "https://www.google.com"
+
+              private fun searchTemplate(): String = when (prefs.getInt("engine", 1)) {
+                  0 -> "https://duckduckgo.com/?q="
+                  2 -> "https://www.bing.com/search?q="
+                  else -> "https://www.google.com/search?q="
+              }
+
+              private fun showSettings() {
+                  val themeNames = arrayOf("Theo hệ thống", "Sáng", "Tối")
+                  val engineNames = arrayOf("DuckDuckGo", "Google", "Bing")
+                  val items = arrayOf(
+                      "Giao diện: " + themeNames[prefs.getInt("theme", 0)],
+                      "Trang chủ: " + homeUrl(),
+                      "Công cụ tìm kiếm: " + engineNames[prefs.getInt("engine", 1)],
+                      "Phát nền khi tắt màn hình: " + (if (prefs.getBoolean("bgplay", true)) "Bật" else "Tắt"),
+                      "Xóa lịch sử duyệt web"
+                  )
+                  AlertDialog.Builder(this)
+                      .setTitle("Cài đặt")
+                      .setItems(items) { _, which ->
+                          when (which) {
+                              0 -> chooseTheme(themeNames)
+                              1 -> chooseHome()
+                              2 -> chooseEngine(engineNames)
+                              3 -> toggleBackgroundPlay()
+                              4 -> {
+                                  saveList("history", JSONArray())
+                                  Toast.makeText(this, "Đã xóa lịch sử", Toast.LENGTH_SHORT).show()
+                              }
+                          }
+                      }
+                      .setNegativeButton("Đóng", null)
+                      .show()
+              }
+
+              private fun chooseTheme(names: Array<String>) {
+                  AlertDialog.Builder(this)
+                      .setTitle("Giao diện")
+                      .setSingleChoiceItems(names, prefs.getInt("theme", 0)) { d, which ->
+                          prefs.edit().putInt("theme", which).apply()
+                          d.dismiss()
+                          applyGeckoScheme(getRuntime(this))
+                          AppCompatDelegate.setDefaultNightMode(themeMode())
+                      }
+                      .setNegativeButton("Hủy", null)
+                      .show()
+              }
+
+              private fun chooseEngine(names: Array<String>) {
+                  AlertDialog.Builder(this)
+                      .setTitle("Công cụ tìm kiếm")
+                      .setSingleChoiceItems(names, prefs.getInt("engine", 1)) { d, which ->
+                          prefs.edit().putInt("engine", which).apply()
+                          d.dismiss()
+                      }
+                      .setNegativeButton("Hủy", null)
+                      .show()
+              }
+
+              private fun chooseHome() {
+                  val names = arrayOf("DuckDuckGo", "Google", "Bing", "Tùy chỉnh…")
+                  val urls = arrayOf("https://duckduckgo.com", "https://www.google.com", "https://www.bing.com")
+                  AlertDialog.Builder(this)
+                      .setTitle("Trang chủ")
+                      .setItems(names) { _, which ->
+                          if (which < urls.size) {
+                              prefs.edit().putString("home", urls[which]).apply()
+                          } else {
+                              val input = EditText(this)
+                              input.inputType = InputType.TYPE_TEXT_VARIATION_URI
+                              input.hint = "https://..."
+                              input.setText(homeUrl())
+                              AlertDialog.Builder(this)
+                                  .setTitle("Địa chỉ trang chủ")
+                                  .setView(input)
+                                  .setPositiveButton("Lưu") { _, _ ->
+                                      var u = input.text.toString().trim()
+                                      if (u.isNotEmpty()) {
+                                          if (!u.startsWith("http://") && !u.startsWith("https://")) u = "https://$u"
+                                          prefs.edit().putString("home", u).apply()
+                                      }
+                                  }
+                                  .setNegativeButton("Hủy", null)
+                                  .show()
+                          }
+                      }
+                      .setNegativeButton("Hủy", null)
+                      .show()
+              }
+
+              // ---------- Thẻ (tab) ----------
+
+              private fun current(): Tab? = tabs.getOrNull(currentIndex)
+
+              private fun isCurrent(tab: Tab): Boolean = current() === tab
+
+              private fun createTab(url: String?, select: Boolean = true, lazy: Boolean = false): Tab {
+                  val s = GeckoSession()
+                  val tab = Tab(s)
+                  attachDelegates(tab)
+                  tabs.add(tab)
+                  if (url != null) tab.url = url
+                  if (lazy) {
+                      tab.pendingUrl = url
+                  } else {
+                      s.open(getRuntime(this))
+                  }
+                  if (select) selectTab(tabs.size - 1)
+                  if (!lazy && url != null) s.loadUri(url)
+                  return tab
+              }
+
+              private fun selectTab(i: Int) {
+                  if (i < 0 || i >= tabs.size) return
+                  currentIndex = i
+                  val t = tabs[i]
+                  if (!t.session.isOpen) t.session.open(getRuntime(this))
+                  if (geckoView.session !== t.session) geckoView.setSession(t.session)
+                  val p = t.pendingUrl
+                  if (p != null) {
+                      t.pendingUrl = null
+                      t.session.loadUri(p)
+                  }
+                  progress.visibility = View.INVISIBLE
+                  urlBar.clearFocus()
+                  refreshUi()
+              }
+
+              private fun closeTab(i: Int) {
+                  if (i < 0 || i >= tabs.size) return
+                  val t = tabs[i]
+                  val wasCurrent = i == currentIndex
+                  if (geckoView.session === t.session) geckoView.releaseSession()
+                  tabs.removeAt(i)
+                  if (t.session.isOpen) t.session.close()
+                  if (tabs.isEmpty()) {
+                      createTab(homeUrl())
+                      return
+                  }
+                  if (wasCurrent) {
+                      selectTab(minOf(i, tabs.size - 1))
+                  } else {
+                      if (i < currentIndex) currentIndex--
+                      refreshUi()
+                  }
+              }
+
+              private fun attachDelegates(tab: Tab) {
+                  tab.session.navigationDelegate = object : GeckoSession.NavigationDelegate {
                       override fun onLocationChange(
                           session: GeckoSession,
                           url: String?,
                           perms: MutableList<GeckoSession.PermissionDelegate.ContentPermission>,
                           hasUserGesture: Boolean
                       ) {
-                          currentUrl = url ?: ""
-                          if (currentUrl.isNotEmpty() && !urlBar.hasFocus()) urlBar.setText(currentUrl)
+                          tab.url = url ?: ""
+                          addHistory(tab.url, tab.title)
+                          if (isCurrent(tab)) refreshUi()
                       }
 
                       override fun onCanGoBack(session: GeckoSession, canGoBack: Boolean) {
-                          this@MainActivity.canGoBack = canGoBack
-                          setNavEnabled(btnBack, canGoBack)
+                          tab.canGoBack = canGoBack
+                          if (isCurrent(tab)) setNavEnabled(btnBack, canGoBack)
                       }
 
                       override fun onCanGoForward(session: GeckoSession, canGoForward: Boolean) {
-                          setNavEnabled(btnForward, canGoForward)
+                          tab.canGoForward = canGoForward
+                          if (isCurrent(tab)) setNavEnabled(btnForward, canGoForward)
+                      }
+
+                      override fun onNewSession(session: GeckoSession, uri: String): GeckoResult<GeckoSession>? {
+                          createTab(uri)
+                          return null
                       }
                   }
 
-                  session.progressDelegate = object : GeckoSession.ProgressDelegate {
+                  tab.session.progressDelegate = object : GeckoSession.ProgressDelegate {
                       override fun onProgressChange(session: GeckoSession, progressValue: Int) {
+                          if (!isCurrent(tab)) return
                           progress.progress = progressValue
                           progress.visibility = if (progressValue in 1..99) View.VISIBLE else View.INVISIBLE
                       }
                   }
 
-                  session.open(rt)
-                  geckoView.setSession(session)
+                  tab.session.contentDelegate = object : GeckoSession.ContentDelegate {
+                      override fun onTitleChange(session: GeckoSession, title: String?) {
+                          tab.title = title ?: ""
+                          setHistoryTitle(tab.url, tab.title)
+                      }
+                  }
+              }
+
+              private fun saveTabs() {
+                  val arr = JSONArray()
+                  for (t in tabs) arr.put(t.pendingUrl ?: t.url)
+                  prefs.edit().putString("tabs", arr.toString()).putInt("tabIndex", currentIndex).apply()
+              }
+
+              private fun restoreTabs() {
+                  val arr = loadList("tabs")
+                  if (arr.length() == 0) {
+                      createTab(homeUrl())
+                      return
+                  }
+                  for (i in 0 until arr.length()) {
+                      val u = arr.optString(i)
+                      createTab(if (u.isEmpty()) homeUrl() else u, select = false, lazy = true)
+                  }
+                  selectTab(prefs.getInt("tabIndex", 0).coerceIn(0, tabs.size - 1))
+              }
+
+              private fun showTabs() {
+                  showRows(
+                      title = "Thẻ đang mở",
+                      provider = {
+                          tabs.mapIndexed { i, t ->
+                              val name = if (t.title.isNotEmpty()) t.title else if (t.url.isNotEmpty()) t.url else "Thẻ trống"
+                              Row((if (i == currentIndex) "● " else "") + name, t.url)
+                          }
+                      },
+                      onOpen = { selectTab(it) },
+                      onRemove = { closeTab(it) },
+                      positiveLabel = "Thẻ mới",
+                      onPositive = { createTab(homeUrl()) }
+                  )
+              }
+
+              // ---------- Giao diện thanh công cụ ----------
+
+              private fun col(id: Int): Int = ContextCompat.getColor(this, id)
+
+              private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
+
+              private fun setNavEnabled(button: ImageButton, enabled: Boolean) {
+                  button.isEnabled = enabled
+                  button.alpha = if (enabled) 1f else 0.35f
+              }
+
+              private fun refreshUi() {
+                  val t = current() ?: return
+                  if (!urlBar.hasFocus()) urlBar.setText(t.url)
+                  setNavEnabled(btnBack, t.canGoBack)
+                  setNavEnabled(btnForward, t.canGoForward)
+                  tabCount.text = tabs.size.toString()
+                  updateStar()
+              }
+
+              private fun updateStar() {
+                  val t = current()
+                  val on = t != null && isBookmarked(t.url)
+                  btnStar.setColorFilter(if (on) 0xFFF9AB00.toInt() else col(R.color.icon))
               }
 
               private fun setupControls() {
-                  btnBack.setOnClickListener { session.goBack() }
-                  btnForward.setOnClickListener { session.goForward() }
-                  findViewById<ImageButton>(R.id.btn_home).setOnClickListener { session.loadUri(HOME_URL) }
-                  findViewById<ImageButton>(R.id.btn_reload).setOnClickListener { session.reload() }
+                  btnBack.setOnClickListener { current()?.session?.goBack() }
+                  btnForward.setOnClickListener { current()?.session?.goForward() }
+                  findViewById<ImageButton>(R.id.btn_home).setOnClickListener { current()?.session?.loadUri(homeUrl()) }
+                  findViewById<ImageButton>(R.id.btn_reload).setOnClickListener { current()?.session?.reload() }
+                  findViewById<View>(R.id.btn_tabs).setOnClickListener { showTabs() }
+                  btnStar.setOnClickListener { toggleBookmark() }
 
                   findViewById<ImageButton>(R.id.btn_menu).setOnClickListener { anchor ->
                       PopupMenu(this, anchor).apply {
-                          menu.add(0, 1, 0, "Trang chủ")
-                          menu.add(0, 2, 1, "Chia sẻ liên kết")
-                          menu.add(0, 3, 2, "Thoát")
+                          menu.add(0, 1, 0, "Thẻ mới")
+                          menu.add(0, 2, 1, "Thêm / bỏ dấu trang")
+                          menu.add(0, 3, 2, "Dấu trang")
+                          menu.add(0, 4, 3, "Lịch sử")
+                          menu.add(0, 5, 4, "Chia sẻ liên kết")
+                          menu.add(0, 6, 5, "Cài đặt")
+                          menu.add(0, 7, 6, "Thoát")
                           setOnMenuItemClickListener { item ->
                               when (item.itemId) {
-                                  1 -> session.loadUri(HOME_URL)
-                                  2 -> shareCurrentPage()
-                                  3 -> finish()
+                                  1 -> createTab(homeUrl())
+                                  2 -> toggleBookmark()
+                                  3 -> showBookmarks()
+                                  4 -> showHistory()
+                                  5 -> shareCurrentPage()
+                                  6 -> showSettings()
+                                  7 -> finish()
                               }
                               true
                           }
@@ -444,7 +826,7 @@ jobs:
 
                   urlBar.setOnEditorActionListener { v, actionId, _ ->
                       if (actionId == EditorInfo.IME_ACTION_GO) {
-                          session.loadUri(toUrl(v.text.toString()))
+                          current()?.session?.loadUri(toUrl(v.text.toString()))
                           v.clearFocus()
                           true
                       } else false
@@ -452,10 +834,11 @@ jobs:
               }
 
               private fun shareCurrentPage() {
-                  if (currentUrl.isEmpty()) return
+                  val u = current()?.url ?: return
+                  if (u.isEmpty()) return
                   val intent = Intent(Intent.ACTION_SEND).apply {
                       type = "text/plain"
-                      putExtra(Intent.EXTRA_TEXT, currentUrl)
+                      putExtra(Intent.EXTRA_TEXT, u)
                   }
                   startActivity(Intent.createChooser(intent, "Chia sẻ liên kết"))
               }
@@ -465,10 +848,196 @@ jobs:
                   return when {
                       text.startsWith("http://") || text.startsWith("https://") -> text
                       text.contains(" ") || !text.contains(".") ->
-                          SEARCH_URL + java.net.URLEncoder.encode(text, "UTF-8")
+                          searchTemplate() + java.net.URLEncoder.encode(text, "UTF-8")
                       else -> "https://$text"
                   }
               }
+
+              // ---------- Danh sách (tab / dấu trang / lịch sử) ----------
+
+              private fun showRows(
+                  title: String,
+                  provider: () -> List<Row>,
+                  onOpen: (Int) -> Unit,
+                  onRemove: (Int) -> Unit,
+                  positiveLabel: String? = null,
+                  onPositive: (() -> Unit)? = null,
+                  neutralLabel: String? = null,
+                  onNeutral: (() -> Unit)? = null
+              ) {
+                  var data = provider()
+                  if (data.isEmpty()) {
+                      Toast.makeText(this, "Chưa có mục nào", Toast.LENGTH_SHORT).show()
+                      return
+                  }
+                  val ctx = this
+                  val adapter = object : BaseAdapter() {
+                      override fun getCount(): Int = data.size
+                      override fun getItem(position: Int): Any = data[position]
+                      override fun getItemId(position: Int): Long = position.toLong()
+                      override fun getView(position: Int, convertView: View?, parent: ViewGroup?): View {
+                          val r = data[position]
+                          val line = LinearLayout(ctx)
+                          line.orientation = LinearLayout.HORIZONTAL
+                          line.gravity = Gravity.CENTER_VERTICAL
+                          line.setPadding(dp(16), dp(10), dp(4), dp(10))
+
+                          val column = LinearLayout(ctx)
+                          column.orientation = LinearLayout.VERTICAL
+                          column.layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+
+                          val t = TextView(ctx)
+                          t.text = r.title
+                          t.textSize = 15f
+                          t.maxLines = 1
+                          t.ellipsize = TextUtils.TruncateAt.END
+                          t.setTextColor(col(R.color.text_primary))
+                          column.addView(t)
+
+                          if (r.sub.isNotEmpty() && r.sub != r.title) {
+                              val s = TextView(ctx)
+                              s.text = r.sub
+                              s.textSize = 12f
+                              s.maxLines = 1
+                              s.ellipsize = TextUtils.TruncateAt.END
+                              s.setTextColor(col(R.color.text_hint))
+                              column.addView(s)
+                          }
+                          line.addView(column)
+
+                          val x = TextView(ctx)
+                          x.text = "✕"
+                          x.textSize = 18f
+                          x.setPadding(dp(14), dp(8), dp(14), dp(8))
+                          x.setTextColor(col(R.color.text_hint))
+                          x.setOnClickListener {
+                              onRemove(position)
+                              data = provider()
+                              notifyDataSetChanged()
+                          }
+                          line.addView(x)
+                          return line
+                      }
+                  }
+                  val b = AlertDialog.Builder(this)
+                      .setTitle(title)
+                      .setAdapter(adapter) { _, which -> onOpen(which) }
+                      .setNegativeButton("Đóng", null)
+                  if (positiveLabel != null) b.setPositiveButton(positiveLabel) { _, _ -> onPositive?.invoke() }
+                  if (neutralLabel != null) b.setNeutralButton(neutralLabel) { _, _ -> onNeutral?.invoke() }
+                  b.show()
+              }
+
+              // ---------- Lưu trữ (dấu trang + lịch sử) ----------
+
+              private fun loadList(key: String): JSONArray = try {
+                  JSONArray(prefs.getString(key, "[]"))
+              } catch (e: Exception) {
+                  JSONArray()
+              }
+
+              private fun saveList(key: String, arr: JSONArray) {
+                  prefs.edit().putString(key, arr.toString()).apply()
+              }
+
+              private fun listRows(key: String): List<Row> {
+                  val a = loadList(key)
+                  val out = ArrayList<Row>()
+                  for (i in 0 until a.length()) {
+                      val o = a.getJSONObject(i)
+                      val u = o.optString("u")
+                      val t = o.optString("t")
+                      out.add(Row(if (t.isEmpty()) u else t, u))
+                  }
+                  return out
+              }
+
+              private fun urlAt(key: String, index: Int): String =
+                  loadList(key).optJSONObject(index)?.optString("u") ?: ""
+
+              private fun removeAt(key: String, index: Int) {
+                  val a = loadList(key)
+                  a.remove(index)
+                  saveList(key, a)
+                  updateStar()
+              }
+
+              private fun addHistory(url: String, title: String) {
+                  if (!url.startsWith("http")) return
+                  val arr = loadList("history")
+                  if (arr.length() > 0 && arr.getJSONObject(0).optString("u") == url) return
+                  val out = JSONArray()
+                  out.put(JSONObject().put("u", url).put("t", title))
+                  var i = 0
+                  while (i < arr.length() && out.length() < 300) {
+                      out.put(arr.get(i))
+                      i++
+                  }
+                  saveList("history", out)
+              }
+
+              private fun setHistoryTitle(url: String, title: String) {
+                  val arr = loadList("history")
+                  if (arr.length() == 0) return
+                  val first = arr.getJSONObject(0)
+                  if (first.optString("u") == url) {
+                      first.put("t", title)
+                      saveList("history", arr)
+                  }
+              }
+
+              private fun isBookmarked(url: String): Boolean {
+                  if (url.isEmpty()) return false
+                  val a = loadList("bookmarks")
+                  for (i in 0 until a.length()) {
+                      if (a.getJSONObject(i).optString("u") == url) return true
+                  }
+                  return false
+              }
+
+              private fun toggleBookmark() {
+                  val t = current() ?: return
+                  if (!t.url.startsWith("http")) {
+                      Toast.makeText(this, "Không thể lưu trang này", Toast.LENGTH_SHORT).show()
+                      return
+                  }
+                  val a = loadList("bookmarks")
+                  var idx = -1
+                  for (i in 0 until a.length()) {
+                      if (a.getJSONObject(i).optString("u") == t.url) idx = i
+                  }
+                  if (idx >= 0) {
+                      a.remove(idx)
+                      Toast.makeText(this, "Đã bỏ dấu trang", Toast.LENGTH_SHORT).show()
+                  } else {
+                      a.put(JSONObject().put("u", t.url).put("t", if (t.title.isEmpty()) t.url else t.title))
+                      Toast.makeText(this, "Đã thêm dấu trang", Toast.LENGTH_SHORT).show()
+                  }
+                  saveList("bookmarks", a)
+                  updateStar()
+              }
+
+              private fun showBookmarks() {
+                  showRows(
+                      title = "Dấu trang",
+                      provider = { listRows("bookmarks") },
+                      onOpen = { i -> current()?.session?.loadUri(urlAt("bookmarks", i)) },
+                      onRemove = { i -> removeAt("bookmarks", i) }
+                  )
+              }
+
+              private fun showHistory() {
+                  showRows(
+                      title = "Lịch sử",
+                      provider = { listRows("history") },
+                      onOpen = { i -> current()?.session?.loadUri(urlAt("history", i)) },
+                      onRemove = { i -> removeAt("history", i) },
+                      neutralLabel = "Xóa tất cả",
+                      onNeutral = { saveList("history", JSONArray()) }
+                  )
+              }
+
+              // ---------- Chặn quảng cáo ----------
 
               private fun markAdBlockReady() {
                   adBlockReady = true
@@ -504,8 +1073,125 @@ jobs:
                   }
               }
 
+              // ---------- Phát nền ----------
+
+              private fun updateBgService() {
+                  val i = Intent(this, KeepAliveService::class.java)
+                  if (prefs.getBoolean("bgplay", true)) {
+                      ContextCompat.startForegroundService(this, i)
+                  } else {
+                      stopService(i)
+                  }
+              }
+
+              private fun toggleBackgroundPlay() {
+                  val on = !prefs.getBoolean("bgplay", true)
+                  prefs.edit().putBoolean("bgplay", on).apply()
+                  if (on && Build.VERSION.SDK_INT >= 33) {
+                      requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
+                  }
+                  updateBgService()
+                  Toast.makeText(this, if (on) "Đã bật phát nền" else "Đã tắt phát nền", Toast.LENGTH_SHORT).show()
+              }
+
+              private fun keepSessionActive() {
+                  if (!prefs.getBoolean("bgplay", true)) return
+                  current()?.session?.setActive(true)
+              }
+
+              // ---------- Vòng đời ----------
+
+              override fun onStop() {
+                  super.onStop()
+                  keepSessionActive()
+                  geckoView.postDelayed({ keepSessionActive() }, 500)
+              }
+
+              override fun onPause() {
+                  saveTabs()
+                  super.onPause()
+              }
+
               override fun onDestroy() {
-                  session.close()
+                  if (geckoView.session != null) geckoView.releaseSession()
+                  if (isFinishing) {
+                      for (t in tabs) {
+                          if (t.session.isOpen) t.session.close()
+                      }
+                      tabs.clear()
+                      currentIndex = 0
+                      stopService(Intent(this, KeepAliveService::class.java))
+                  }
+                  super.onDestroy()
+              }
+          }
+          EOF
+
+          cat > app/src/main/java/com/example/browser/KeepAliveService.kt << 'EOF'
+          package com.example.browser
+
+          import android.app.Notification
+          import android.app.NotificationChannel
+          import android.app.NotificationManager
+          import android.app.PendingIntent
+          import android.app.Service
+          import android.content.Intent
+          import android.content.pm.ServiceInfo
+          import android.os.Build
+          import android.os.IBinder
+          import android.os.PowerManager
+
+          class KeepAliveService : Service() {
+
+              private var wakeLock: PowerManager.WakeLock? = null
+
+              override fun onBind(intent: Intent?): IBinder? = null
+
+              override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+                  if (intent?.action == "STOP") {
+                      stopForeground(STOP_FOREGROUND_REMOVE)
+                      stopSelf()
+                      return START_NOT_STICKY
+                  }
+
+                  val nm = getSystemService(NotificationManager::class.java)
+                  nm.createNotificationChannel(
+                      NotificationChannel("bg_play", "Phát nền", NotificationManager.IMPORTANCE_LOW)
+                  )
+                  val open = PendingIntent.getActivity(
+                      this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE
+                  )
+                  val stop = PendingIntent.getService(
+                      this, 1,
+                      Intent(this, KeepAliveService::class.java).setAction("STOP"),
+                      PendingIntent.FLAG_IMMUTABLE
+                  )
+                  val notification = Notification.Builder(this, "bg_play")
+                      .setSmallIcon(android.R.drawable.ic_media_play)
+                      .setContentTitle("My Browser")
+                      .setContentText("Cho phép phát video và âm thanh khi tắt màn hình")
+                      .setContentIntent(open)
+                      .addAction(Notification.Action.Builder(0, "Dừng", stop).build())
+                      .setOngoing(true)
+                      .build()
+
+                  if (Build.VERSION.SDK_INT >= 29) {
+                      startForeground(1, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
+                  } else {
+                      startForeground(1, notification)
+                  }
+
+                  if (wakeLock == null) {
+                      val pm = getSystemService(PowerManager::class.java)
+                      wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "mybrowser:bgplay")
+                      wakeLock?.acquire(6 * 60 * 60 * 1000L)
+                  }
+                  return START_NOT_STICKY
+              }
+
+              override fun onDestroy() {
+                  wakeLock?.let { if (it.isHeld) it.release() }
+                  wakeLock = null
                   super.onDestroy()
               }
           }
